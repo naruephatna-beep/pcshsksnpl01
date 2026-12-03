@@ -347,14 +347,15 @@ export const EditPlanModal: React.FC<EditPlanModalProps> = ({
                   ))}
                 </select>
               ) : formData.status === 'needs_revision' ? (
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value as PlanStatus })}
-                  className="w-full px-3 py-2 border border-amber-300 rounded-xl text-sm bg-amber-50 font-semibold text-amber-900"
-                >
-                  <option value="submitted">ส่งใหม่เพื่อขอรับการตรวจอีกครั้ง (submitted)</option>
-                  <option value="needs_revision">ยังอยู่ระหว่างแก้ไข (needs_revision)</option>
-                </select>
+                <div className="space-y-1">
+                  <div className="px-3 py-2 border border-rose-300 bg-rose-50 rounded-xl text-sm font-semibold text-rose-900 flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>ส่งกลับแก้ไข (needs_revision)</span>
+                  </div>
+                  <p className="text-[11px] text-amber-800">
+                    หากต้องการส่งงานแก้ กรุณาใช้ปุ่ม &ldquo;แก้ไขและส่งตรวจใหม่&rdquo; เพื่อส่งกลับเข้าคิวตรวจอย่างถูกต้อง
+                  </p>
+                </div>
               ) : (
                 <div className="px-3 py-2 border border-slate-200 bg-slate-100 rounded-xl text-sm font-semibold text-slate-700 flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-amber-500"></span>

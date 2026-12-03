@@ -13,6 +13,7 @@ import {
   getPlanStatusInfo,
   checkSubmissionTimeliness,
   classifyDocumentType,
+  formatThaiShortDate,
 } from '../utils/deadlineUtils';
 import {
   extractAllFileLinksFromPlan,
@@ -295,7 +296,7 @@ export const LessonPlanCard: React.FC<LessonPlanCardProps> = ({
           </div>
 
           <span className="text-[11px] text-slate-400 font-mono shrink-0">
-            {plan.submitted_at.split(' ')[0]}
+            {formatThaiShortDate(plan.submitted_at)}
           </span>
         </div>
 
@@ -382,18 +383,21 @@ export const LessonPlanCard: React.FC<LessonPlanCardProps> = ({
             <div className="flex items-center gap-1.5 flex-wrap">
               {planFileReviews.map((fr, idx) => {
                 const isApp = fr.status === 'approved';
+                const isPend = fr.status === 'pending';
                 return (
                   <span
                     key={idx}
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
                       isApp
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                        : isPend
+                        ? 'bg-sky-50 text-sky-800 border-sky-300'
                         : 'bg-rose-50 text-rose-800 border-rose-300'
                     }`}
-                    title={`${fr.file_name}: ${isApp ? 'ผ่าน' : 'ส่งกลับแก้ไข'}${fr.comment ? ` - ${fr.comment}` : ''}`}
+                    title={`${fr.file_name}: ${isApp ? 'ผ่าน' : isPend ? 'รอตรวจใหม่' : 'ส่งกลับแก้ไข'}${fr.comment ? ` - ${fr.comment}` : ''}`}
                   >
-                    <span>{isApp ? 'ผ่าน' : 'แก้ไข'} ไฟล์ {idx + 1}</span>
-                    {fr.total_score !== undefined && (
+                    <span>{isApp ? 'ผ่าน' : isPend ? 'รอตรวจใหม่' : 'แก้ไข'} ไฟล์ {idx + 1}</span>
+                    {!isPend && fr.total_score !== undefined && (
                       <span className="font-mono text-[9px] opacity-80">({fr.total_score}%)</span>
                     )}
                   </span>
@@ -406,27 +410,34 @@ export const LessonPlanCard: React.FC<LessonPlanCardProps> = ({
               <div className="pt-2 border-t border-indigo-100/80 space-y-1.5 animate-in fade-in">
                 {planFileReviews.map((fr, idx) => {
                   const isApp = fr.status === 'approved';
+                  const isPend = fr.status === 'pending';
                   return (
                     <div
                       key={idx}
                       className={`p-2 rounded-lg border text-[11px] ${
                         isApp
                           ? 'bg-white/90 border-emerald-200/80 text-emerald-950'
+                          : isPend
+                          ? 'bg-sky-50/90 border-sky-200 text-sky-950'
                           : 'bg-rose-50/90 border-rose-200 text-rose-950 ring-1 ring-rose-300/40'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ring-1 ${
-                            isApp ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-rose-50 text-rose-700 ring-rose-200'
+                            isApp
+                              ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                              : isPend
+                              ? 'bg-sky-50 text-sky-700 ring-sky-200'
+                              : 'bg-rose-50 text-rose-700 ring-rose-200'
                           }`}>
-                            {isApp ? 'ผ่าน' : 'ตีกลับ'}
+                            {isApp ? 'ผ่าน' : isPend ? 'รอตรวจใหม่' : 'ตีกลับ'}
                           </span>
                           <span className="font-bold truncate max-w-[180px]">
                             {idx + 1}. {fr.file_name}
                           </span>
                         </div>
-                        {fr.total_score !== undefined && (
+                        {!isPend && fr.total_score !== undefined && (
                           <span className="font-mono font-bold text-[10px] text-slate-700 shrink-0">
                             {fr.total_score}%
                           </span>

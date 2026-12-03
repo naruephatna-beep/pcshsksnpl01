@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Teacher, LessonPlan, isTeacherAdmin, PlanTypeDeadlineConfig } from '../types';
 import { formatGoogleDriveImageUrl, getInitials } from '../utils/imageUtils';
+import { parseDateOrNull, parseDateTimestamp } from '../utils/deadlineUtils';
 import {
   TrendingUp,
   Award,
@@ -423,17 +424,15 @@ export const DataDrivenOrgView: React.FC<DataDrivenOrgViewProps> = ({
     if (plans.length === 0) return [];
 
     const sorted = [...plans].sort((a, b) => {
-      const da = new Date(a.submitted_at).getTime() || 0;
-      const db = new Date(b.submitted_at).getTime() || 0;
-      return da - db;
+      return parseDateTimestamp(a.submitted_at) - parseDateTimestamp(b.submitted_at);
     });
 
     const dateMap: Record<string, { label: string; count: number }> = {};
     sorted.forEach((p) => {
       let label = 'ไม่ระบุ';
       try {
-        const d = new Date(p.submitted_at);
-        if (!isNaN(d.getTime())) {
+        const d = parseDateOrNull(p.submitted_at);
+        if (d) {
           label = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
         } else if (p.submitted_at) {
           label = p.submitted_at.split(' ')[0] || p.submitted_at;

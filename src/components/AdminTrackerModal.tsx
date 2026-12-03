@@ -5,10 +5,13 @@ import { resolvePrimaryPlanFileUrl } from '../utils/fileLinkUtils';
 import {
   constructDateTime,
   formatThaiDateTime,
+  formatThaiShortDate,
+  getPlanStatusInfo,
   getSavedDeadlineConfigs,
   calculateTaskTimeStatus,
   TaskTimeStatus,
   isPlanMatchingAssignment,
+  parseDateTimestamp,
 } from '../utils/deadlineUtils';
 import {
   buildReminderPlainMessage,
@@ -274,7 +277,7 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
 
     const isSubmitted = matchingPlans.length > 0;
     const sorted = [...matchingPlans].sort(
-      (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime()
+      (a, b) => parseDateTimestamp(b.submitted_at) - parseDateTimestamp(a.submitted_at)
     );
     const submittedPlan = sorted[0];
 
@@ -1440,6 +1443,8 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
 
                               if (isSubmitted && submittedPlan) {
                                 const isLate = !!submittedPlan.is_late;
+                                const isNeedsRev = submittedPlan.status === 'needs_revision';
+                                const shortDate = formatThaiShortDate(submittedPlan.submitted_at);
                                 return (
                                   <button
                                     key={config.id}
@@ -1452,20 +1457,24 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
                                       })
                                     }
                                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer border shrink-0 ${
-                                      isLate
+                                      isNeedsRev
+                                        ? 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-300'
+                                        : isLate
                                         ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
                                         : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-300'
                                     }`}
-                                    title={`${config.name} (ส่งเมื่อ: ${submittedPlan.submitted_at?.replace('T', ' ') || 'ส่งแล้ว'}) - คลิกเพื่อดูเอกสาร`}
+                                    title={`${config.name} (${isNeedsRev ? 'ส่งกลับแก้ไข' : `ส่งเมื่อ: ${formatThaiDateTime(submittedPlan.submitted_at)}`}) - คลิกเพื่อดูเอกสาร`}
                                   >
-                                    {isLate ? (
+                                    {isNeedsRev ? (
+                                      <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
+                                    ) : isLate ? (
                                       <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
                                     ) : (
                                       <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
                                     )}
                                     <span className="truncate max-w-[110px]">{config.name}</span>
-                                    <span className="text-[10px] text-slate-500 font-mono">
-                                      ({submittedPlan.submitted_at?.split('T')[0] || 'ส่งแล้ว'})
+                                    <span className={`text-[10px] font-mono ${isNeedsRev ? 'text-rose-700 font-bold' : 'text-slate-500'}`}>
+                                      {isNeedsRev ? '(แก้ไข)' : `(${shortDate !== '-' ? shortDate : 'ส่งแล้ว'})`}
                                     </span>
                                   </button>
                                 );
@@ -1673,6 +1682,7 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
 
                             if (isSubmitted && submittedPlan) {
                               const isLateCell = !!submittedPlan.is_late;
+                              const isNeedsRevCell = submittedPlan.status === 'needs_revision';
                               return (
                                 <td
                                   key={config.id}
@@ -1688,19 +1698,25 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
                                       })
                                     }
                                     className={`h-full min-h-[60px] rounded-xl p-2 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-                                      isLateCell
+                                      isNeedsRevCell
+                                        ? 'bg-rose-50/90 hover:bg-rose-100/80 ring-1 ring-rose-300 text-rose-950'
+                                        : isLateCell
                                         ? 'bg-amber-50/90 hover:bg-amber-100/80 ring-1 ring-amber-300/90 text-amber-950'
                                         : 'bg-emerald-50/90 hover:bg-emerald-100/80 ring-1 ring-emerald-200/90 text-emerald-950'
                                     }`}
                                     title={`คลิกเพื่อดูรายละเอียด / ไฟล์ / แก้ไขการส่งงาน "${config.name}" ของคุณครู ${teacher.Name}`}
                                   >
-                                    <div className={`flex items-center gap-1 font-bold text-[11px] ${isLateCell ? 'text-amber-800' : 'text-emerald-800'}`}>
-                                      {isLateCell ? (
+                                    <div className={`flex items-center gap-1 font-bold text-[11px] ${
+                                      isNeedsRevCell ? 'text-rose-800' : isLateCell ? 'text-amber-800' : 'text-emerald-800'
+                                    }`}>
+                                      {isNeedsRevCell ? (
+                                        <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                                      ) : isLateCell ? (
                                         <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                                       ) : (
                                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                       )}
-                                      <span>{isLateCell ? 'ส่งช้า' : 'ส่งแล้ว'}</span>
+                                      <span>{isNeedsRevCell ? 'ถูกตีกลับ' : isLateCell ? 'ส่งช้า' : 'ส่งแล้ว'}</span>
                                       {matchingPlans.length > 1 && (
                                         <span className="bg-emerald-600 text-white text-[9px] px-1 py-0.2 rounded-full font-bold tabular-nums">
                                           {matchingPlans.length}
@@ -1712,8 +1728,8 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
                                     <div className="text-[10px] text-slate-600 font-medium truncate max-w-[160px]">
                                       {submittedPlan.status === 'approved' ? (
                                         <span className="font-bold text-emerald-700">อนุมัติแล้ว</span>
-                                      ) : submittedPlan.status === 'needs_revision' ? (
-                                        <span className="font-bold text-rose-600">แก้ไขใหม่</span>
+                                      ) : isNeedsRevCell ? (
+                                        <span className="font-bold text-rose-600">รอครูแก้ไข</span>
                                       ) : (
                                         <span>รอตรวจ</span>
                                       )}
@@ -1723,7 +1739,7 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
                                     </div>
 
                                     <div className="text-[9px] text-slate-500 font-mono tabular-nums">
-                                      {submittedPlan.submitted_at?.split('T')[0] || ''}
+                                      {formatThaiShortDate(submittedPlan.submitted_at)}
                                     </div>
                                   </div>
                                 </td>
@@ -2520,28 +2536,54 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
                 </div>
 
                 {/* Plan details */}
-                <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-emerald-900 text-sm">
-                      {selectedSubmittedPlan.plan.subject_code} - {selectedSubmittedPlan.plan.subject_name}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
-                      {selectedSubmittedPlan.plan.status}
-                    </span>
-                  </div>
-                  <div className="text-slate-700 font-medium">{selectedSubmittedPlan.plan.plan_title}</div>
-                  <div className="text-[11px] text-slate-500 flex items-center gap-2 flex-wrap">
-                    <span>ส่งเมื่อ: {selectedSubmittedPlan.plan.submitted_at}</span>
-                    {selectedSubmittedPlan.plan.total_score !== undefined && selectedSubmittedPlan.plan.total_score !== null && (
-                      <span className="text-indigo-700 font-bold">คะแนน: {selectedSubmittedPlan.plan.total_score}</span>
-                    )}
-                    {selectedSubmittedPlan.plan.is_late && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">
-                        ⚠️ ส่งล่าช้า
-                      </span>
-                    )}
-                  </div>
-                </div>
+                {(() => {
+                  const detailPlan = selectedSubmittedPlan.plan;
+                  const isDetailRevision = detailPlan.status === 'needs_revision';
+                  const detailStatusInfo = getPlanStatusInfo(detailPlan.status);
+                  return (
+                    <div
+                      className={`p-3.5 border rounded-2xl space-y-2 ${
+                        isDetailRevision
+                          ? 'bg-rose-50/70 border-rose-200'
+                          : 'bg-emerald-50/70 border-emerald-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`font-bold text-sm ${isDetailRevision ? 'text-rose-900' : 'text-emerald-900'}`}>
+                          {detailPlan.subject_code} - {detailPlan.subject_name}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                            isDetailRevision
+                              ? 'bg-rose-600 text-white'
+                              : detailPlan.status === 'approved'
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-amber-600 text-white'
+                          }`}
+                        >
+                          {detailStatusInfo.label}
+                        </span>
+                      </div>
+                      <div className="text-slate-700 font-medium">{detailPlan.plan_title}</div>
+                      <div className="text-[11px] text-slate-500 flex items-center gap-2 flex-wrap">
+                        <span>ส่งเมื่อ: {formatThaiDateTime(detailPlan.submitted_at)}</span>
+                        {detailPlan.total_score !== undefined && detailPlan.total_score !== null && (
+                          <span className="text-indigo-700 font-bold">คะแนน: {detailPlan.total_score}</span>
+                        )}
+                        {detailPlan.is_late && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">
+                            ⚠️ ส่งล่าช้า
+                          </span>
+                        )}
+                      </div>
+                      {detailPlan.review_comment && (
+                        <div className="text-[11px] text-slate-700 bg-white/80 p-2 rounded-lg border border-slate-200/70 whitespace-pre-wrap">
+                          {detailPlan.review_comment}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Actions */}
                 <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -2655,7 +2697,7 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
                           <span className="bg-indigo-50 text-indigo-700 px-1.5 py-0.2 rounded font-bold">
                             {plan.plan_type}
                           </span>
-                          <span>ส่งเมื่อ {plan.submitted_at?.split('T')[0]}</span>
+                          <span>ส่งเมื่อ {formatThaiShortDate(plan.submitted_at)}</span>
                           <span>•</span>
                           <span>สถานะ: <strong className="text-slate-800">{plan.status}</strong></span>
                           {plan.is_late && (

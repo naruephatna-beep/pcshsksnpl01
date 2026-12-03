@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Teacher, LessonPlan, PlanTypeDeadlineConfig, PlanStatusConfig, isTeacherAdmin } from '../types';
-import { isPlanMatchingAssignment, formatThaiDateTime, getSavedDeadlineConfigs } from '../utils/deadlineUtils';
+import { isPlanMatchingAssignment, formatThaiDateTime, getSavedDeadlineConfigs, parseDateTimestamp } from '../utils/deadlineUtils';
 import {
   Trophy,
   Medal,
@@ -202,7 +202,7 @@ export const DepartmentRankingLeaderboard: React.FC<DepartmentRankingLeaderboard
               isOnTime = isSubmitted && !anyLate;
               // sort to find the latest
               const sorted = [...relevantPlans].sort(
-                (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime()
+                (a, b) => parseDateTimestamp(b.submitted_at) - parseDateTimestamp(a.submitted_at)
               );
               plan = sorted[0];
             }
@@ -211,7 +211,7 @@ export const DepartmentRankingLeaderboard: React.FC<DepartmentRankingLeaderboard
             isSubmitted = teacherPlans.length > 0;
             if (isSubmitted) {
               const sorted = [...teacherPlans].sort(
-                (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime()
+                (a, b) => parseDateTimestamp(b.submitted_at) - parseDateTimestamp(a.submitted_at)
               );
               plan = sorted[0];
               isLate = !!plan.is_late;
@@ -223,7 +223,7 @@ export const DepartmentRankingLeaderboard: React.FC<DepartmentRankingLeaderboard
           const matching = teacherPlans.filter((p) => isPlanMatchingAssignment(p, currentAssignment));
           if (matching.length > 0) {
             const sorted = [...matching].sort(
-              (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime()
+              (a, b) => parseDateTimestamp(b.submitted_at) - parseDateTimestamp(a.submitted_at)
             );
             plan = sorted[0];
             isSubmitted = true;
@@ -237,8 +237,8 @@ export const DepartmentRankingLeaderboard: React.FC<DepartmentRankingLeaderboard
           if (isOnTime) onTimeCount++;
           if (isLate) lateCount++;
 
-          const timeMs = new Date(plan.submitted_at).getTime();
-          if (!isNaN(timeMs) && timeMs > latestSubmissionMs) {
+          const timeMs = parseDateTimestamp(plan.submitted_at);
+          if (timeMs > 0 && timeMs > latestSubmissionMs) {
             latestSubmissionMs = timeMs;
             finalFinisher = teacher.Name;
           }

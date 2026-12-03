@@ -21,6 +21,8 @@ import { PdfPermissionNotice } from './PdfPermissionNotice';
 import {
   syncNotesForSingleFileUrl,
   syncNotesForMultiFileAttachments,
+  resolvePrimaryPlanFileUrl,
+  isHomeOrInvalidDriveUrl,
 } from '../utils/fileLinkUtils';
 import { useModalEscape } from '../utils/useModalEscape';
 
@@ -48,7 +50,9 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
   onClose,
   onResubmit,
 }) => {
-  const [fileUrl, setFileUrl] = useState(plan?.file_url || '');
+  const [fileUrl, setFileUrl] = useState(
+    () => (plan ? resolvePrimaryPlanFileUrl(plan) || (plan.file_url && plan.file_url !== '#' ? plan.file_url : '') : '')
+  );
   const [resubmitNote, setResubmitNote] = useState('');
   const [isPermissionConfirmed, setIsPermissionConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -87,7 +91,8 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
   // Sync state when plan changes
   React.useEffect(() => {
     if (plan) {
-      setFileUrl(plan.file_url || '');
+      const resolvedPrimary = resolvePrimaryPlanFileUrl(plan);
+      setFileUrl(resolvedPrimary || (plan.file_url && plan.file_url !== '#' ? plan.file_url : ''));
       setResubmitNote('');
       setError('');
       setIsPermissionConfirmed(false);
@@ -175,29 +180,98 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
     setMultiFiles((prev) => prev.filter((_, idx) => idx !== index));
   };
 
+  const normalizeAndValidateDocUrl = (
+    rawUrl: string,
+    itemLabel?: string
+  ): { valid: boolean; finalUrl: string; error?: string } => {
+    const trimmed = (rawUrl || '').trim();
+    if (!trimmed) {
+      return {
+        valid: false,
+        finalUrl: '',
+        error: itemLabel
+          ? `กรุณาระบุลิงก์สำหรับ "${itemLabel}"`
+          : 'กรุณาระบุลิงก์ไฟล์แผนการสอนฉบับแก้ไข (PDF)',
+      };
+    }
+
+    const finalUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const isGoogleDrive = /drive\.google\.com|docs\.google\.com/i.test(finalUrl);
+    const isGoogleDriveFolder = isGoogleDrive && /\/folders\/|\/drive\/folders\//i.test(finalUrl);
+
+    if (isGoogleDriveFolder) {
+      return {
+        valid: false,
+        finalUrl,
+        error: itemLabel
+          ? `ลิงก์ของ "${itemLabel}" เป็น "โฟลเดอร์" ไม่ใช่ไฟล์เอกสาร กรุณาคัดลอกลิงก์ตัวไฟล์โดยตรง`
+          : 'ลิงก์ที่ระบุเป็น "โฟลเดอร์" ไม่ใช่ไฟล์เอกสาร! กรุณาคัดลอกลิงก์ของตัวไฟล์โดยตรง',
+      };
+    }
+
+    if (isHomeOrInvalidDriveUrl(finalUrl)) {
+      return {
+        valid: false,
+        finalUrl,
+        error: itemLabel
+          ? `ลิงก์ของ "${itemLabel}" เป็นหน้าหลักของ Google Drive กรุณาคัดลอกลิงก์แชร์ของไฟล์โดยตรง`
+          : 'ลิงก์ที่ระบุเป็นหน้าหลักของ Google Drive กรุณาคัดลอกลิงก์แชร์ของไฟล์โดยตรง',
+      };
+    }
+
+    const isCloudDoc = /onedrive|1drv\.ms|dropbox\.com|sharepoint\.com|supabase\.co|storage\.googleapis\.com/i.test(finalUrl);
+    const isDocExt = /\.(pdf|xlsx|xls|csv|docx|doc)(\?|$|#)/i.test(finalUrl);
+
+    if (!isDocExt && !isGoogleDrive && !isCloudDoc) {
+      return {
+        valid: false,
+        finalUrl,
+        error: itemLabel
+          ? `ลิงก์ของ "${itemLabel}" ต้องเป็นไฟล์เอกสาร (เช่น PDF, Excel, Google Drive/Docs/Sheets)`
+          : 'บังคับส่งเฉพาะไฟล์เอกสาร (เช่น PDF หรือ Excel .xlsx/.xls หรือ Google Drive/Sheets)',
+      };
+    }
+
+    return { valid: true, finalUrl };
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    const currentStageOrder = plan.current_stage_order || 1;
+    const cleanedStageReviews = (plan.stage_reviews || []).filter(
+      (r) =>
+        !(
+          r.stage_order === currentStageOrder &&
+          (r.status === 'needs_revision' || r.status === 'rejected')
+        )
+    );
 
     // ==========================================
     // MULTI-FILE RESUBMISSION LOGIC (Item 3)
     // ==========================================
     if (isMultiMode) {
-      // Validate all files requiring revision or modified
+      const normalizedUrls: string[] = [];
+
+      // Validate all files requiring revision, pending, or overridden (and normalize protocol for all)
       for (let i = 0; i < multiFiles.length; i++) {
         const f = multiFiles[i];
-        const isNeedsRev = f.status === 'needs_revision';
-        const isOverridden = overrideApproved[i];
-        if (isNeedsRev || isOverridden) {
-          const trimmed = (f.file_url || '').trim();
-          if (!trimmed) {
-            setError(`กรุณาระบุลิงก์สำหรับ "${f.file_name}"`);
+        const mustValidate =
+          f.status === 'needs_revision' || f.status === 'pending' || Boolean(overrideApproved[i]);
+
+        if (mustValidate) {
+          const check = normalizeAndValidateDocUrl(f.file_url, f.file_name);
+          if (!check.valid) {
+            setError(check.error || `ลิงก์สำหรับ "${f.file_name}" ไม่ถูกต้อง`);
             return;
           }
-          if (trimmed.includes('/folders/') || trimmed.includes('/drive/folders/')) {
-            setError(`ลิงก์ของ "${f.file_name}" เป็นโฟลเดอร์ กรุณาคัดลอกลิงก์ไฟล์โดยตรง`);
-            return;
-          }
+          normalizedUrls.push(check.finalUrl);
+        } else {
+          const rawApproved = (f.file_url || '').trim();
+          normalizedUrls.push(
+            rawApproved && !/^https?:\/\//i.test(rawApproved) ? `https://${rawApproved}` : rawApproved
+          );
         }
       }
 
@@ -211,12 +285,13 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
       setIsSubmitting(true);
       try {
         const now = new Date();
+        const nowIso = now.toISOString();
         const thaiDateTime = `${now.toLocaleDateString('th-TH')} ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`;
 
         // Updated attachments array
-        const updatedAttachments = multiFiles.map((f) => ({
+        const updatedAttachments = multiFiles.map((f, idx) => ({
           file_name: f.file_name,
-          file_url: f.file_url.trim(),
+          file_url: normalizedUrls[idx] || f.file_url.trim(),
           file_size: f.file_size,
         }));
 
@@ -226,7 +301,7 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
           return {
             file_index: idx,
             file_name: f.file_name,
-            file_url: f.file_url.trim(),
+            file_url: normalizedUrls[idx] || f.file_url.trim(),
             file_size: f.file_size,
             status: wasApproved ? 'approved' : 'pending',
             total_score: wasApproved ? f.total_score : undefined,
@@ -240,16 +315,16 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
           parsedFormFields && Array.isArray(parsedFormFields._attachments)
             ? parsedFormFields._attachments
             : [];
-        multiFiles.forEach((f, idx) => {
-          const nextUrl = f.file_url.trim();
+        multiFiles.forEach((_, idx) => {
+          const nextUrl = normalizedUrls[idx] || '';
           const prevAttUrl = String(origRawAtts[idx]?.file_url || '').trim();
           if (prevAttUrl && nextUrl && prevAttUrl !== nextUrl) {
             oldToNewUrlMap.set(prevAttUrl, nextUrl);
           }
         });
-        if (plan.file_url && plan.file_url !== '#' && multiFiles[0]?.file_url) {
+        if (plan.file_url && plan.file_url !== '#' && normalizedUrls[0]) {
           const prevMain = plan.file_url.trim();
-          const nextMain = multiFiles[0].file_url.trim();
+          const nextMain = normalizedUrls[0];
           if (prevMain && nextMain && prevMain !== nextMain) {
             oldToNewUrlMap.set(prevMain, nextMain);
           }
@@ -264,7 +339,7 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
         );
 
         const revisedNames = multiFiles
-          .filter((f, idx) => f.status === 'needs_revision' || overrideApproved[idx])
+          .filter((f, idx) => f.status !== 'approved' || overrideApproved[idx])
           .map((f) => f.file_name)
           .join(', ');
 
@@ -274,9 +349,17 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
 
         const updatedPlan: LessonPlan = {
           ...plan,
-          file_url: multiFiles[0]?.file_url?.trim() || plan.file_url,
+          file_url: normalizedUrls[0] || plan.file_url,
           status: 'submitted',
-          submitted_at: `${thaiDateTime} (ส่งแก้ไขใหม่)`,
+          submitted_at: nowIso,
+          current_stage_order: currentStageOrder,
+          reviewed_by: undefined,
+          reviewer_name: undefined,
+          reviewed_at: undefined,
+          rubric_scores: undefined,
+          total_score: undefined,
+          stage_reviews: cleanedStageReviews,
+          admin_notes: `ส่งแก้ไขใหม่เมื่อ ${thaiDateTime}${revisedNames ? ` (${revisedNames})` : ''}`,
           review_comment: combinedComment,
           notes: finalNotes,
           file_reviews: updatedReviews,
@@ -295,31 +378,12 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
     // ==========================================
     // SINGLE-FILE RESUBMISSION LOGIC
     // ==========================================
-    const trimmedUrl = fileUrl.trim();
-    if (!trimmedUrl) {
-      setError('กรุณาระบุลิงก์ไฟล์แผนการสอนฉบับแก้ไข (PDF)');
+    const singleCheck = normalizeAndValidateDocUrl(fileUrl);
+    if (!singleCheck.valid) {
+      setError(singleCheck.error || 'ลิงก์ไฟล์เอกสารไม่ถูกต้อง');
       return;
     }
-
-    let finalUrl = trimmedUrl;
-    if (!/^https?:\/\//i.test(finalUrl)) {
-      finalUrl = 'https://' + finalUrl;
-    }
-
-    const isGoogleDrive = /drive\.google\.com|docs\.google\.com/i.test(finalUrl);
-    const isGoogleDriveFolder = isGoogleDrive && /\/folders\/|\/drive\/folders\//i.test(finalUrl);
-    const isCloudDoc = /onedrive|1drv\.ms|dropbox\.com|sharepoint\.com|supabase\.co|storage\.googleapis\.com/i.test(finalUrl);
-    const isDocExt = /\.(pdf|xlsx|xls|csv|docx|doc)(\?|$|#)/i.test(finalUrl);
-
-    if (isGoogleDriveFolder) {
-      setError('ลิงก์ที่ระบุเป็น "โฟลเดอร์" ไม่ใช่ไฟล์เอกสาร! กรุณาคัดลอกลิงก์ของตัวไฟล์โดยตรง');
-      return;
-    }
-
-    if (!isDocExt && !isGoogleDrive && !isCloudDoc) {
-      setError('บังคับส่งเฉพาะไฟล์เอกสาร (เช่น PDF หรือ Excel .xlsx/.xls หรือ Google Drive/Sheets)');
-      return;
-    }
+    const finalUrl = singleCheck.finalUrl;
 
     if (!isPermissionConfirmed) {
       setError('กรุณาตรวจสอบสิทธิ์ไฟล์ใน Google Drive ให้เป็น "ทุกคนที่มีลิงก์มีสิทธิ์ดู" และทำเครื่องหมายยืนยันก่อนกดส่ง');
@@ -329,11 +393,12 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
     setIsSubmitting(true);
     try {
       const now = new Date();
+      const nowIso = now.toISOString();
       const thaiDateTime = `${now.toLocaleDateString('th-TH')} ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`;
 
       const combinedComment = resubmitNote.trim()
         ? `[ส่งใหม่ ${thaiDateTime}]: ${resubmitNote.trim()}${plan.review_comment ? `\n(ข้อเสนอแนะเดิม: ${plan.review_comment})` : ''}`
-        : plan.review_comment;
+        : `[ส่งใหม่ ${thaiDateTime}]: ส่งฉบับแก้ไขแล้ว${plan.review_comment ? `\n(ข้อเสนอแนะเดิม: ${plan.review_comment})` : ''}`;
 
       const candidateOldUrls: Array<string | undefined> = [
         plan.file_url,
@@ -375,7 +440,15 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
         notes: finalNotes,
         ...(updatedSingleFileReviews ? { file_reviews: updatedSingleFileReviews } : {}),
         status: 'submitted',
-        submitted_at: `${thaiDateTime} (ส่งแก้ไขใหม่)`,
+        submitted_at: nowIso,
+        current_stage_order: currentStageOrder,
+        reviewed_by: undefined,
+        reviewer_name: undefined,
+        reviewed_at: undefined,
+        rubric_scores: undefined,
+        total_score: undefined,
+        stage_reviews: cleanedStageReviews,
+        admin_notes: `ส่งแก้ไขใหม่เมื่อ ${thaiDateTime}`,
         review_comment: combinedComment,
       };
 
@@ -507,6 +580,7 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
               <div className="space-y-2.5">
                 {multiFiles.map((item, idx) => {
                   const isApproved = item.status === 'approved' && !overrideApproved[idx];
+                  const isPendingReReview = item.status === 'pending' && !overrideApproved[idx];
 
                   return (
                     <div
@@ -514,6 +588,8 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
                       className={`p-3.5 rounded-2xl border transition-all space-y-2.5 ${
                         isApproved
                           ? 'bg-emerald-50/50 border-emerald-200'
+                          : isPendingReReview
+                          ? 'bg-sky-50/40 border-sky-300 shadow-2xs'
                           : 'bg-white border-amber-300 shadow-2xs'
                       }`}
                     >
@@ -524,10 +600,12 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
                             className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ring-1 ${
                               isApproved
                                 ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                                : isPendingReReview
+                                ? 'bg-sky-50 text-sky-700 ring-sky-200'
                                 : 'bg-rose-50 text-rose-700 ring-rose-200'
                             }`}
                           >
-                            {isApproved ? 'ผ่านแล้ว' : 'ต้องแก้ไข'}
+                            {isApproved ? 'ผ่านแล้ว' : isPendingReReview ? 'รอตรวจใหม่' : 'ต้องแก้ไข'}
                           </span>
                           <span className="text-xs font-bold text-slate-900 truncate">
                             ไฟล์ที่ {idx + 1}: {item.file_name}
@@ -596,7 +674,7 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
                             />
                             {item.file_url && (
                               <a
-                                href={item.file_url}
+                                href={/^https?:\/\//i.test(item.file_url.trim()) ? item.file_url.trim() : `https://${item.file_url.trim()}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-colors shrink-0"
@@ -635,7 +713,7 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
 
               {/* Shared PDF Permission Notice & Visual Guide */}
               <PdfPermissionNotice
-                url={multiFiles.find((f) => f.status === 'needs_revision')?.file_url || multiFiles[0]?.file_url}
+                url={multiFiles.find((f) => f.status !== 'approved')?.file_url || multiFiles[0]?.file_url}
                 isConfirmed={isPermissionConfirmed}
                 onConfirmChange={setIsPermissionConfirmed}
                 required={true}

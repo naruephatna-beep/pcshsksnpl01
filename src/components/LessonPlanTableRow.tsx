@@ -13,6 +13,7 @@ import {
   getPlanStatusInfo,
   checkSubmissionTimeliness,
   formatThaiDateTime,
+  formatThaiShortDate,
   classifyDocumentType,
 } from '../utils/deadlineUtils';
 import { resolvePrimaryPlanFileUrl } from '../utils/fileLinkUtils';
@@ -130,7 +131,7 @@ export const LessonPlanTableRow: React.FC<LessonPlanTableRowProps> = ({
       {/* 4. Submission Date & Timeliness */}
       <td className="py-3 px-3 whitespace-nowrap hidden lg:table-cell">
         <div className="text-slate-700 font-mono tabular-nums text-[11px]">
-          {plan.submitted_at.split(' ')[0]}
+          {formatThaiShortDate(plan.submitted_at)}
         </div>
         <div>
           {isLate ? (

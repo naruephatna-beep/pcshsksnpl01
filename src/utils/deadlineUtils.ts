@@ -303,17 +303,68 @@ export function saveStatusConfigs(configs: PlanStatusConfig[]): void {
 }
 
 /**
- * Parses date string (ISO or 'YYYY-MM-DD HH:mm') safely to Date
+ * Parses date string (ISO, 'YYYY-MM-DD HH:mm', or legacy Thai BE 'D/M/YYYY HH:mm น.') safely to Date or null
+ */
+export function parseDateOrNull(dateStr?: string | Date | null): Date | null {
+  if (!dateStr) return null;
+  if (dateStr instanceof Date) {
+    return isNaN(dateStr.getTime()) ? null : dateStr;
+  }
+  const clean = String(dateStr).trim();
+  if (!clean) return null;
+
+  // 1. Format: YYYY-MM-DD HH:mm(:ss)?
+  if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(clean)) {
+    const [d, t] = clean.split(/\s+/);
+    const timePart = t.length === 5 ? `${t}:00` : t;
+    const parsed = new Date(`${d}T${timePart}`);
+    if (!isNaN(parsed.getTime())) return parsed;
+  }
+
+  // 2. Legacy Thai BE format: e.g. "3/12/2569 09:15 น. (ส่งแก้ไขใหม่)" or "3/12/2569"
+  const thaiMatch = clean.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  if (thaiMatch) {
+    const day = Number(thaiMatch[1]);
+    const month = Number(thaiMatch[2]);
+    const rawYear = Number(thaiMatch[3]);
+    const yearCE = rawYear >= 2400 ? rawYear - 543 : rawYear;
+    const hour = thaiMatch[4] ? Number(thaiMatch[4]) : 0;
+    const minute = thaiMatch[5] ? Number(thaiMatch[5]) : 0;
+    const parsed = new Date(yearCE, month - 1, day, hour, minute, 0);
+    if (!isNaN(parsed.getTime())) return parsed;
+  }
+
+  // 3. Standard Date / ISO fallback
+  const d = new Date(clean);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * Parses date string safely to Date (falls back to current Date when empty/invalid)
  */
 export function parseDateSafe(dateStr?: string): Date {
-  if (!dateStr) return new Date();
-  // If format is YYYY-MM-DD HH:mm
-  if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(dateStr)) {
-    const [d, t] = dateStr.split(/\s+/);
-    return new Date(`${d}T${t}:00`);
-  }
-  const d = new Date(dateStr);
-  return isNaN(d.getTime()) ? new Date() : d;
+  return parseDateOrNull(dateStr) || new Date();
+}
+
+/**
+ * Returns numeric epoch ms for sorting (returns 0 if invalid/empty)
+ */
+export function parseDateTimestamp(dateStr?: string | Date | null): number {
+  const d = parseDateOrNull(dateStr);
+  return d ? d.getTime() : 0;
+}
+
+/**
+ * Formats a Date or string into short Thai date e.g. "2 ธ.ค. 2569"
+ */
+export function formatThaiShortDate(dateInput?: Date | string | null): string {
+  const d = parseDateOrNull(dateInput);
+  if (!d) return '-';
+  return d.toLocaleDateString('th-TH', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 /**
@@ -330,8 +381,8 @@ export function constructDateTime(dateStr: string, timeStr: string = '23:59'): D
  * e.g. "16 ส.ค. 2569 เวลา 16:30 น."
  */
 export function formatThaiDateTime(dateInput: Date | string): string {
-  const d = typeof dateInput === 'string' ? parseDateSafe(dateInput) : dateInput;
-  if (!d || isNaN(d.getTime())) return '-';
+  const d = parseDateOrNull(dateInput);
+  if (!d) return '-';
 
   const day = d.getDate();
   const months = [

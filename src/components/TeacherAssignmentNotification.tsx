@@ -5,6 +5,7 @@ import {
   formatThaiDateTime,
   getPlanStatusInfo,
   isPlanMatchingAssignment,
+  parseDateTimestamp,
 } from '../utils/deadlineUtils';
 import { resolvePrimaryPlanFileUrl } from '../utils/fileLinkUtils';
 import {
@@ -13,6 +14,7 @@ import {
   Calendar,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   FileText,
   UploadCloud,
   ChevronDown,
@@ -24,6 +26,7 @@ import {
   ShieldAlert,
   Flame,
   Link as LinkIcon,
+  RotateCcw,
 } from 'lucide-react';
 
 interface TeacherAssignmentNotificationProps {
@@ -33,6 +36,7 @@ interface TeacherAssignmentNotificationProps {
   statusConfigs?: PlanStatusConfig[];
   onOpenSubmitForType: (planType: string) => void;
   onOpenReceipt?: (plan: LessonPlan) => void;
+  onResubmitPlan?: (plan: LessonPlan) => void;
 }
 
 export interface AssignmentItem {
@@ -106,6 +110,7 @@ export const TeacherAssignmentNotification: React.FC<TeacherAssignmentNotificati
   statusConfigs,
   onOpenSubmitForType,
   onOpenReceipt,
+  onResubmitPlan,
 }) => {
   const [filter, setFilter] = useState<'all' | 'pending' | 'submitted'>('all');
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -153,7 +158,7 @@ export const TeacherAssignmentNotification: React.FC<TeacherAssignmentNotificati
       const isSubmitted = matchingPlans.length > 0;
       // Sort newest first
       const sortedMatching = [...matchingPlans].sort(
-        (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime()
+        (a, b) => parseDateTimestamp(b.submitted_at) - parseDateTimestamp(a.submitted_at)
       );
       const submittedPlan = sortedMatching[0];
 
@@ -424,11 +429,15 @@ export const TeacherAssignmentNotification: React.FC<TeacherAssignmentNotificati
 
               const effectiveSample = getEffectiveSampleUrl(config);
 
+              const needsRevision = isSubmitted && submittedPlan?.status === 'needs_revision';
+
               return (
                 <div
                   key={config.id}
                   className={`bg-white rounded-xl p-4 sm:p-5 border transition-all flex flex-col justify-between ${
-                    isSubmitted
+                    needsRevision
+                      ? 'border-rose-300 shadow-xs bg-rose-50/15'
+                      : isSubmitted
                       ? 'border-emerald-200 shadow-2xs'
                       : isOverdue
                       ? 'border-rose-300 shadow-xs bg-rose-50/10'
@@ -449,8 +458,13 @@ export const TeacherAssignmentNotification: React.FC<TeacherAssignmentNotificati
                         </h4>
                       </div>
 
-                      {/* Prominent badge: ส่งแล้ว vs ยังไม่ได้ส่ง */}
-                      {isSubmitted ? (
+                      {/* Prominent badge: ส่งกลับแก้ไข vs ส่งแล้ว vs ยังไม่ได้ส่ง */}
+                      {needsRevision ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                          <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                          <span>ส่งกลับแก้ไข</span>
+                        </span>
+                      ) : isSubmitted ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           <span>ส่งแล้ว</span>
@@ -591,11 +605,27 @@ export const TeacherAssignmentNotification: React.FC<TeacherAssignmentNotificati
 
                     {/* If SUBMITTED: details snippet */}
                     {isSubmitted && submittedPlan && (
-                      <div className="p-2.5 rounded-lg bg-emerald-50/80 border border-emerald-200 space-y-1.5 mb-3 text-xs">
+                      <div
+                        className={`p-2.5 rounded-lg border space-y-1.5 mb-3 text-xs ${
+                          needsRevision
+                            ? 'bg-rose-50/80 border-rose-200'
+                            : 'bg-emerald-50/80 border-emerald-200'
+                        }`}
+                      >
                         <div className="flex items-center justify-between">
-                          <span className="text-emerald-800 font-semibold flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            ข้อมูลเอกสารที่ส่ง:
+                          <span
+                            className={`font-semibold flex items-center gap-1 ${
+                              needsRevision ? 'text-rose-800' : 'text-emerald-800'
+                            }`}
+                          >
+                            {needsRevision ? (
+                              <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                            ) : (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            )}
+                            <span>
+                              {needsRevision ? 'ถูกตีกลับให้ปรับปรุงแก้ไข:' : 'ข้อมูลเอกสารที่ส่ง:'}
+                            </span>
                           </span>
                           {planStatusInfo && (
                             <span
@@ -674,14 +704,25 @@ export const TeacherAssignmentNotification: React.FC<TeacherAssignmentNotificati
                           )}
                         </div>
 
-                        <button
-                          onClick={() => onOpenSubmitForType(config.name)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
-                          title="ส่งฉบับปรับปรุงหรือส่งเพิ่มเติม"
-                        >
-                          <UploadCloud className="w-3.5 h-3.5 text-slate-500" />
-                          <span>ส่งเพิ่ม/ปรับปรุง</span>
-                        </button>
+                        {needsRevision && onResubmitPlan && submittedPlan ? (
+                          <button
+                            onClick={() => onResubmitPlan(submittedPlan)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-2xs transition-colors cursor-pointer"
+                            title="แก้ไขไฟล์และส่งตรวจใหม่อีกครั้งในแผนเดิม"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>แก้ไขและส่งตรวจใหม่</span>
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => onOpenSubmitForType(config.name)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                            title="ส่งฉบับปรับปรุงหรือส่งเพิ่มเติม"
+                          >
+                            <UploadCloud className="w-3.5 h-3.5 text-slate-500" />
+                            <span>ส่งเพิ่ม/ปรับปรุง</span>
+                          </button>
+                        )}
                       </div>
                     ) : (
                       <div className="flex items-center gap-2 w-full">

@@ -133,7 +133,12 @@ import {
   isTeacherInDept,
   isAdminAllowedOnStage,
   sanitizeStaleAdminAssignments,
+  hasTeacherReviewedPlan as hasTeacherReviewedPlanSvc,
 } from './services/departmentWorkflowService';
+import {
+  sendAcademicEmailOneClick,
+  generateResubmitNotifyReviewerEmailHtml,
+} from './services/emailService';
 const StaffStructureManagerModal = lazyNamed(() => import('./components/StaffStructureManagerModal'), 'StaffStructureManagerModal');
 const WorkflowManagerModal = lazyNamed(() => import('./components/WorkflowManagerModal'), 'WorkflowManagerModal');
 const AllDocumentsPermissionModal = lazyNamed(() => import('./components/AllDocumentsPermissionModal'), 'AllDocumentsPermissionModal');
@@ -1271,8 +1276,10 @@ export default function App() {
     }
   };
 
-  // Resubmit plan (status -> 'submitted' to let admin review again)
+  // Resubmit plan (status -> 'submitted' to let reviewer/admin review again)
   const handleResubmitPlan = async (updatedPlan: LessonPlan) => {
+    const prevPlan = plans.find((p) => p.id === updatedPlan.id);
+
     await savePlanRecord(updatedPlan);
     setPlans((prev) =>
       prev.map((p) => (p.id === updatedPlan.id ? updatedPlan : p))
@@ -1342,6 +1349,11 @@ export default function App() {
             status: updatedPlan.status,
             is_late: updatedPlan.is_late,
             submitted_at: updatedPlan.submitted_at || targetSub.submitted_at,
+            reviewed_by: null,
+            reviewer_name: null,
+            reviewed_at: null,
+            review_comment: updatedPlan.review_comment || null,
+            admin_notes: updatedPlan.admin_notes || null,
             attachments: nextAtts,
             answers: nextAnswers,
           });
@@ -1352,10 +1364,57 @@ export default function App() {
     // Option B2: Sync Google Drive Editor permissions on any resubmitted/newly attached Drive links
     syncLessonPlanDriveEditors(updatedPlan, teachers);
 
+    // Notify eligible reviewer(s) via background academic email (non-blocking)
+    try {
+      const targetReviewerId =
+        updatedPlan.assigned_reviewer_id ||
+        prevPlan?.assigned_reviewer_id ||
+        prevPlan?.reviewed_by;
+      const targetReviewerName =
+        updatedPlan.assigned_reviewer_name ||
+        prevPlan?.assigned_reviewer_name ||
+        prevPlan?.reviewer_name;
+
+      let candidateReviewers: Teacher[] = [];
+      if (targetReviewerId || targetReviewerName) {
+        const directMatch = teachers.find((t) =>
+          isSameTeacherIdOrName(targetReviewerId, targetReviewerName, t)
+        );
+        if (directMatch) candidateReviewers = [directMatch];
+      }
+      if (candidateReviewers.length === 0) {
+        const wf = getWorkflowForPlan(updatedPlan, workflows);
+        const stgOrder = updatedPlan.current_stage_order || 1;
+        const stg = wf?.stages?.find((s) => s.order === stgOrder) || wf?.stages?.[0];
+        if (stg) {
+          candidateReviewers = resolveReviewersForStage(stg, updatedPlan, teachers, departments, branches);
+        }
+      }
+
+      const notifiedEmails = new Set<string>();
+      for (const rev of candidateReviewers) {
+        const email = String(rev.Email || '').trim();
+        if (!email || !email.includes('@') || notifiedEmails.has(email.toLowerCase())) continue;
+        if (currentTeacher && isSameTeacherIdOrName(rev.Teacher_ID, rev.Name, currentTeacher)) continue;
+        notifiedEmails.add(email.toLowerCase());
+
+        const mail = generateResubmitNotifyReviewerEmailHtml({
+          plan: updatedPlan,
+          reviewer: rev,
+        });
+        sendAcademicEmailOneClick({
+          to: email,
+          subject: mail.subject,
+          htmlBody: mail.html,
+          body: mail.plainText,
+        }).catch(() => {});
+      }
+    } catch {}
+
     setToastNotice({
       type: 'success',
       message: 'ส่งแผนการสอนใหม่อีกครั้งสำเร็จ!',
-      details: 'สถานะเปลี่ยนเป็น "รอตรวจ (submitted)" เรียบร้อยแล้ว เพื่อให้ผู้ดูแลระบบและฝ่ายวิชาการตรวจประเมินอีกครั้ง',
+      details: 'สถานะเปลี่ยนเป็น "รอตรวจ (submitted)" และส่งกลับเข้าคิวตรวจของผู้ประเมินเรียบร้อยแล้ว',
     });
   };
 
@@ -1484,16 +1543,42 @@ export default function App() {
     if (!targetPlan) return;
 
     const isNowApproved = newStatus === 'approved' || newStatus === 'passed';
+    const isReopeningFromRevision =
+      (targetPlan.status === 'needs_revision' || targetPlan.status === 'rejected') &&
+      (newStatus === 'submitted' || newStatus === 'late');
     const nowIso = new Date().toISOString();
+    const curStageOrder = targetPlan.current_stage_order || 1;
+    const cleanedStageReviews = isReopeningFromRevision
+      ? (targetPlan.stage_reviews || []).filter(
+          (r) =>
+            !(
+              r.stage_order === curStageOrder &&
+              (r.status === 'needs_revision' || r.status === 'rejected')
+            )
+        )
+      : targetPlan.stage_reviews;
 
     const updatedPlan: LessonPlan = {
       ...targetPlan,
       status: newStatus,
       is_late: isLateOverride !== undefined ? isLateOverride : targetPlan.is_late,
       admin_notes: adminNotes !== undefined ? adminNotes : targetPlan.admin_notes,
-      reviewed_by: isNowApproved ? (targetPlan.reviewed_by || currentTeacher?.Teacher_ID || 'admin') : targetPlan.reviewed_by,
-      reviewer_name: isNowApproved ? (targetPlan.reviewer_name || currentTeacher?.Name || 'ผู้ดูแลระบบ') : targetPlan.reviewer_name,
-      reviewed_at: isNowApproved ? (targetPlan.reviewed_at || nowIso) : targetPlan.reviewed_at,
+      reviewed_by: isReopeningFromRevision
+        ? undefined
+        : isNowApproved
+        ? (targetPlan.reviewed_by || currentTeacher?.Teacher_ID || 'admin')
+        : targetPlan.reviewed_by,
+      reviewer_name: isReopeningFromRevision
+        ? undefined
+        : isNowApproved
+        ? (targetPlan.reviewer_name || currentTeacher?.Name || 'ผู้ดูแลระบบ')
+        : targetPlan.reviewer_name,
+      reviewed_at: isReopeningFromRevision
+        ? undefined
+        : isNowApproved
+        ? (targetPlan.reviewed_at || nowIso)
+        : targetPlan.reviewed_at,
+      stage_reviews: cleanedStageReviews,
     };
 
     setPlans((prev) => prev.map((p) => (p.id === planId ? updatedPlan : p)));
@@ -1513,9 +1598,21 @@ export default function App() {
           status: newStatus,
           is_late: isLateOverride !== undefined ? isLateOverride : targetSub.is_late,
           admin_notes: adminNotes !== undefined ? adminNotes : targetSub.admin_notes,
-          reviewed_by: isNowApproved ? (targetSub.reviewed_by || currentTeacher?.Teacher_ID || 'admin') : targetSub.reviewed_by,
-          reviewer_name: isNowApproved ? (targetSub.reviewer_name || currentTeacher?.Name || 'ผู้ดูแลระบบ') : targetSub.reviewer_name,
-          reviewed_at: isNowApproved ? (targetSub.reviewed_at || nowIso) : targetSub.reviewed_at,
+          reviewed_by: isReopeningFromRevision
+            ? null
+            : isNowApproved
+            ? (targetSub.reviewed_by || currentTeacher?.Teacher_ID || 'admin')
+            : targetSub.reviewed_by,
+          reviewer_name: isReopeningFromRevision
+            ? null
+            : isNowApproved
+            ? (targetSub.reviewer_name || currentTeacher?.Name || 'ผู้ดูแลระบบ')
+            : targetSub.reviewer_name,
+          reviewed_at: isReopeningFromRevision
+            ? null
+            : isNowApproved
+            ? (targetSub.reviewed_at || nowIso)
+            : targetSub.reviewed_at,
         };
         await saveAssignmentSubmissionRecord(updatedSub);
       }
@@ -1669,21 +1766,9 @@ export default function App() {
     return isSameTeacherIdentity(tId, tName, teacher);
   };
 
-  // Helper to check if a teacher has already reviewed this plan
+  // Helper to check if a teacher has already reviewed this plan (delegates to canonical workflow logic)
   const hasTeacherReviewedPlan = (plan: LessonPlan, teacher: Teacher | null): boolean => {
-    if (!teacher) return false;
-    // 1. Directly recorded reviewer on the plan
-    if (isSameTeacherIdOrName(plan.reviewed_by, plan.reviewer_name, teacher)) {
-      return true;
-    }
-    // 2. Any stage review submitted by this teacher
-    if (
-      plan.stage_reviews &&
-      plan.stage_reviews.some((r) => isSameTeacherIdOrName(r.reviewer_id, r.reviewer_name, teacher))
-    ) {
-      return true;
-    }
-    return false;
+    return hasTeacherReviewedPlanSvc(plan, teacher);
   };
 
   // Helper to check if plan review has reached completion/revision state
@@ -3379,6 +3464,7 @@ export default function App() {
                 statusConfigs={statusConfigs}
                 onOpenSubmitForType={handleOpenSubmitForType}
                 onOpenReceipt={(plan) => setSelectedPlanForReceipt(plan)}
+                onResubmitPlan={(plan) => setPlanToResubmit(plan)}
               />
             )}
 
@@ -4709,23 +4795,43 @@ export default function App() {
           deadlineConfigs={deadlineConfigs}
           onClose={() => setPlanToEdit(null)}
           onSave={async (updatedPlan) => {
-            const res = await savePlanRecord(updatedPlan);
+            const isReopenedFromRevision =
+              (planToEdit.status === 'needs_revision' || planToEdit.status === 'rejected') &&
+              (updatedPlan.status === 'submitted' || updatedPlan.status === 'late');
+            const curStageOrder = updatedPlan.current_stage_order || 1;
+            const normalizedPlanToSave: LessonPlan = isReopenedFromRevision
+              ? {
+                  ...updatedPlan,
+                  reviewed_by: undefined,
+                  reviewer_name: undefined,
+                  reviewed_at: undefined,
+                  stage_reviews: (updatedPlan.stage_reviews || []).filter(
+                    (r) =>
+                      !(
+                        r.stage_order === curStageOrder &&
+                        (r.status === 'needs_revision' || r.status === 'rejected')
+                      )
+                  ),
+                }
+              : updatedPlan;
+
+            const res = await savePlanRecord(normalizedPlanToSave);
             setPlans((prev) =>
-              prev.map((p) => (p.id === updatedPlan.id ? updatedPlan : p))
+              prev.map((p) => (p.id === normalizedPlanToSave.id ? normalizedPlanToSave : p))
             );
-            if (updatedPlan.id.startsWith('SUB-')) {
+            if (normalizedPlanToSave.id.startsWith('SUB-')) {
               try {
                 let savedSubs = getSavedSubmissions();
-                let targetSub = savedSubs.find((s) => s.id === updatedPlan.id);
+                let targetSub = savedSubs.find((s) => s.id === normalizedPlanToSave.id);
                 if (!targetSub) {
                   savedSubs = await fetchAssignmentSubmissionsList();
-                  targetSub = savedSubs.find((s) => s.id === updatedPlan.id);
+                  targetSub = savedSubs.find((s) => s.id === normalizedPlanToSave.id);
                 }
                 if (targetSub) {
                   let parsedNotes: Record<string, any> | null = null;
-                  if (updatedPlan.notes) {
+                  if (normalizedPlanToSave.notes) {
                     try {
-                      const p = JSON.parse(updatedPlan.notes);
+                      const p = JSON.parse(normalizedPlanToSave.notes);
                       if (p && typeof p === 'object' && !Array.isArray(p)) parsedNotes = p;
                     } catch {}
                   }
@@ -4740,17 +4846,17 @@ export default function App() {
                           file_name:
                             att.file_name ||
                             targetSub!.attachments?.[idx]?.file_name ||
-                            updatedPlan.file_name ||
+                            normalizedPlanToSave.file_name ||
                             `เอกสาร (${idx + 1})`,
-                          file_url: att.file_url || updatedPlan.file_url,
+                          file_url: att.file_url || normalizedPlanToSave.file_url,
                           file_size: att.file_size ?? targetSub!.attachments?.[idx]?.file_size,
                         }))
-                      : updatedPlan.file_url && updatedPlan.file_url !== '#'
+                      : normalizedPlanToSave.file_url && normalizedPlanToSave.file_url !== '#'
                       ? [
                           {
                             field_id: targetSub.attachments?.[0]?.field_id || 'file',
-                            file_name: updatedPlan.file_name || targetSub.attachments?.[0]?.file_name || 'เอกสาร',
-                            file_url: updatedPlan.file_url,
+                            file_name: normalizedPlanToSave.file_name || targetSub.attachments?.[0]?.file_name || 'เอกสาร',
+                            file_url: normalizedPlanToSave.file_url,
                           },
                           ...(targetSub.attachments || []).slice(1),
                         ]
@@ -4762,27 +4868,30 @@ export default function App() {
                       if (k === '_attachments' || k === '_file_reviews' || k === '_raw_notes') return;
                       nextAnswers[k] = v;
                     });
-                  } else if (updatedPlan.file_url && updatedPlan.file_url !== '#') {
+                  } else if (normalizedPlanToSave.file_url && normalizedPlanToSave.file_url !== '#') {
                     const oldFirstUrl = targetSub.attachments?.[0]?.file_url;
                     Object.entries(nextAnswers).forEach(([k, v]) => {
                       if (typeof v === 'string' && oldFirstUrl && v.trim() === oldFirstUrl.trim()) {
-                        nextAnswers[k] = updatedPlan.file_url;
+                        nextAnswers[k] = normalizedPlanToSave.file_url;
                       }
                     });
                   }
 
                   await saveAssignmentSubmissionRecord({
                     ...targetSub,
-                    status: updatedPlan.status,
-                    is_late: updatedPlan.is_late,
-                    admin_notes: updatedPlan.admin_notes,
+                    status: normalizedPlanToSave.status,
+                    is_late: normalizedPlanToSave.is_late,
+                    admin_notes: normalizedPlanToSave.admin_notes,
+                    reviewed_by: isReopenedFromRevision ? null : targetSub.reviewed_by,
+                    reviewer_name: isReopenedFromRevision ? null : targetSub.reviewer_name,
+                    reviewed_at: isReopenedFromRevision ? null : targetSub.reviewed_at,
                     attachments: nextAtts,
                     answers: nextAnswers,
                   });
                 }
               } catch {}
             }
-            syncLessonPlanDriveEditors(updatedPlan, teachers);
+            syncLessonPlanDriveEditors(normalizedPlanToSave, teachers);
 
             setToastNotice({
               type: 'success',

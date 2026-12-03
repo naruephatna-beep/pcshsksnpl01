@@ -3,8 +3,10 @@ import { Teacher, LessonPlan, PlanTypeDeadlineConfig, isTeacherAdmin } from '../
 import {
   calculateTaskTimeStatus,
   formatThaiDateTime,
+  formatThaiShortDate,
   getSavedDeadlineConfigs,
   isPlanMatchingAssignment,
+  parseDateTimestamp,
 } from '../utils/deadlineUtils';
 import {
   Printer,
@@ -104,7 +106,7 @@ export const IndividualTrackerPrintModal: React.FC<IndividualTrackerPrintModalPr
         const matchingPlans = teacherPlans.filter((p) => isPlanMatchingAssignment(p, config));
         const isSubmitted = matchingPlans.length > 0;
         const sorted = [...matchingPlans].sort(
-          (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime()
+          (a, b) => parseDateTimestamp(b.submitted_at) - parseDateTimestamp(a.submitted_at)
         );
         const submittedPlan = sorted[0];
         const timeStatus = calculateTaskTimeStatus(config.end_date, config.end_time || '23:59');
@@ -422,7 +424,7 @@ export const IndividualTrackerPrintModal: React.FC<IndividualTrackerPrintModalPr
                                       <span className="font-semibold text-slate-800">{st.config.name}</span>
                                       {st.submittedPlan && (
                                         <span className="text-slate-500 text-[10px] block">
-                                          ส่ง: {new Date(st.submittedPlan.submitted_at).toLocaleDateString('th-TH')}
+                                          ส่ง: {formatThaiShortDate(st.submittedPlan.submitted_at)}
                                           {st.submittedPlan.is_late ? (
                                             <span className="text-amber-700 font-bold ml-1">(ส่งช้า)</span>
                                           ) : (
@@ -558,7 +560,7 @@ export const IndividualTrackerPrintModal: React.FC<IndividualTrackerPrintModalPr
                                 <div className="min-w-0 pr-1">
                                   <div className="font-semibold text-slate-800">{st.config.name}</div>
                                   <div className="text-[10px] text-slate-500">
-                                    ส่งเมื่อ: {new Date(st.submittedPlan?.submitted_at || '').toLocaleDateString('th-TH')}
+                                    ส่งเมื่อ: {formatThaiShortDate(st.submittedPlan?.submitted_at)}
                                     {typeof st.submittedPlan?.total_score === 'number' && (
                                       <span className="font-bold text-indigo-700 ml-1">
                                         • คะแนน: {st.submittedPlan.total_score}/100

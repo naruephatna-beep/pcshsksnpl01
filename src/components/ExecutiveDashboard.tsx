@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Teacher, LessonPlan, isTeacherAdmin, PlanTypeDeadlineConfig } from '../types';
 import { formatGoogleDriveImageUrl, getInitials } from '../utils/imageUtils';
-import { getSavedDeadlineConfigs } from '../utils/deadlineUtils';
+import { getSavedDeadlineConfigs, formatThaiShortDate } from '../utils/deadlineUtils';
 import { resolvePrimaryPlanFileUrl, isValidHttpFileUrl } from '../utils/fileLinkUtils';
 import { DataDrivenOrgView } from './DataDrivenOrgView';
 import {
@@ -1526,7 +1526,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
                           {plan.plan_type} · ส่งเมื่อ{' '}
-                          {new Date(plan.submitted_at).toLocaleDateString('th-TH')}
+                          {formatThaiShortDate(plan.submitted_at)}
                           {typeof plan.total_score === 'number' && ` · คะแนน ${plan.total_score}/100`}
                         </div>
                       </div>

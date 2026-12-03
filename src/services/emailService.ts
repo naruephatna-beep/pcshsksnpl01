@@ -2,6 +2,7 @@ import {
   buildGmailComposeUrl,
   buildMailtoUrl,
   DEFAULT_ACADEMIC_SENDER,
+  formatThaiDateTime,
 } from '../utils/deadlineUtils';
 import {
   fetchGoogleDriveWebhookUrl,
@@ -544,10 +545,7 @@ export function generateReceiptEmailHtml({
   teacher?: Teacher;
 }): { subject: string; html: string; plainText: string } {
   const subject = `[ฝ่ายวิชาการ จภ.กาฬสินธุ์] หลักฐานยืนยันการส่งเอกสาร: ${plan.subject_code} ${plan.subject_name}`;
-  const submittedDate = new Date(plan.submitted_at).toLocaleString('th-TH', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const submittedDate = formatThaiDateTime(plan.submitted_at);
 
   const html = `<!DOCTYPE html>
 <html>
@@ -616,6 +614,103 @@ export function generateReceiptEmailHtml({
 วิชา: ${plan.subject_code} ${plan.subject_name}
 เวลาที่ส่ง: ${submittedDate}
 ลิงก์ไฟล์: ${plan.file_url}`;
+
+  return { subject, html, plainText };
+}
+
+/**
+ * สร้าง HTML Template สำหรับแจ้งผู้ตรวจเมื่อคุณครูส่งแผนฉบับแก้ไขใหม่เข้าระบบ
+ */
+export function generateResubmitNotifyReviewerEmailHtml({
+  plan,
+  reviewer,
+  resubmitNote,
+}: {
+  plan: LessonPlan;
+  reviewer: Teacher;
+  resubmitNote?: string;
+}): { subject: string; html: string; plainText: string } {
+  const subject = `[ฝ่ายวิชาการ จภ.กาฬสินธุ์] แจ้งส่งงานแก้ไขใหม่: ${plan.subject_code} ${plan.subject_name} (${plan.teacher_name})`;
+  const submittedDate = formatThaiDateTime(plan.submitted_at);
+  const viewUrl = plan.file_url && plan.file_url !== '#' ? plan.file_url : '#';
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${subject}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
+  <div style="max-width: 600px; margin: 24px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid #e2e8f0;">
+    <div style="background: linear-gradient(135deg, #0B1329 0%, #1e293b 100%); padding: 24px; text-align: center; border-bottom: 4px solid #F59E0B;">
+      <h1 style="margin: 0; color: #ffffff; font-size: 18px; font-weight: bold;">
+        โรงเรียนวิทยาศาสตร์จุฬาภรณราชวิทยาลัย กาฬสินธุ์
+      </h1>
+      <p style="margin: 6px 0 0 0; color: #F59E0B; font-size: 13px; font-weight: 600;">
+        กลุ่มบริหารวิชาการ • แจ้งเตือนเอกสารที่ส่งแก้ไขใหม่รอการตรวจ
+      </p>
+    </div>
+
+    <div style="padding: 26px 24px;">
+      <p style="margin: 0 0 14px 0; font-size: 15px; font-weight: 600; color: #0f172a;">
+        เรียน ${reviewer.Name} (${reviewer.position || 'ผู้ตรวจประเมิน'})
+      </p>
+      <p style="margin: 0 0 18px 0; font-size: 14px; line-height: 1.6; color: #475569;">
+        คุณครู<strong>${plan.teacher_name}</strong> (${plan.teacher_id}) ได้ดำเนินการแก้ไขเอกสารและส่งกลับเข้าระบบเพื่อรอรับการตรวจใหม่อีกครั้งแล้ว
+      </p>
+
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 13.5px;">
+        <tbody>
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td style="padding: 9px 0; color: #64748b; width: 35%;">รหัสเอกสาร:</td>
+            <td style="padding: 9px 0; font-weight: 600; color: #0f172a;">${plan.id}</td>
+          </tr>
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td style="padding: 9px 0; color: #64748b;">วิชา:</td>
+            <td style="padding: 9px 0; font-weight: 600; color: #0f172a;">${plan.subject_code} ${plan.subject_name}</td>
+          </tr>
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td style="padding: 9px 0; color: #64748b;">หัวข้อ / ชื่อแผน:</td>
+            <td style="padding: 9px 0; color: #0f172a;">${plan.plan_title}</td>
+          </tr>
+          <tr>
+            <td style="padding: 9px 0; color: #64748b;">เวลาที่ส่งแก้:</td>
+            <td style="padding: 9px 0; color: #0f172a;">${submittedDate}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      ${resubmitNote ? `
+      <div style="background-color: #fffbeb; border-left: 4px solid #F59E0B; padding: 12px 14px; border-radius: 0 8px 8px 0; margin-bottom: 20px;">
+        <div style="font-size: 12px; font-weight: bold; color: #92400e; margin-bottom: 4px;">บันทึกเพิ่มเติมจากผู้ส่ง:</div>
+        <div style="font-size: 13px; color: #78350f;">${resubmitNote.replace(/\n/g, '<br/>')}</div>
+      </div>
+      ` : ''}
+
+      ${viewUrl !== '#' ? `
+      <div style="text-align: center; margin: 22px 0 8px 0;">
+        <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #0B1329; color: #ffffff; text-decoration: none; padding: 11px 24px; border-radius: 10px; font-weight: bold; font-size: 13.5px; border: 1px solid #F59E0B;">
+          📄 เปิดดูไฟล์ฉบับแก้ไขใหม่
+        </a>
+      </div>
+      ` : ''}
+    </div>
+
+    <div style="background-color: #f8fafc; padding: 16px 24px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">
+      กลุ่มบริหารวิชาการ โรงเรียนวิทยาศาสตร์จุฬาภรณราชวิทยาลัย กาฬสินธุ์
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const plainText = `[ฝ่ายวิชาการ จภ.กาฬสินธุ์] แจ้งส่งงานแก้ไขใหม่รอตรวจ
+เรียน ${reviewer.Name}
+คุณครู ${plan.teacher_name} (${plan.teacher_id}) ได้ส่งงานแก้ไขใหม่แล้ว
+รหัส: ${plan.id}
+วิชา: ${plan.subject_code} ${plan.subject_name}
+แผน: ${plan.plan_title}
+เวลาที่ส่งแก้: ${submittedDate}
+${resubmitNote ? `บันทึกผู้ส่ง: ${resubmitNote}\n` : ''}ลิงก์ไฟล์: ${viewUrl}`;
 
   return { subject, html, plainText };
 }

@@ -430,19 +430,54 @@ export const isSameTeacherIdOrName = (
 };
 
 /**
- * Checks if a teacher has already reviewed this plan (directly or in any stage)
+ * Checks if a teacher has already reviewed this plan (directly or in any stage).
+ * When a plan is resubmitted (status is pending/submitted), prior needs_revision/rejected
+ * records on the current stage and stale reviewed_by fields are ignored so the plan
+ * returns to the reviewer's pending queue (backward-compatible with legacy resubmitted plans).
  */
 export const hasTeacherReviewedPlan = (plan?: LessonPlan | null, teacher?: Teacher | null): boolean => {
   if (!teacher || !plan) return false;
+
+  const isCompleted = isPlanReviewCompleted(plan);
+  const currentStageOrder = plan.current_stage_order || 1;
+  const stageReviews = Array.isArray(plan.stage_reviews) ? plan.stage_reviews : [];
+
+  const matchedStageReview = stageReviews.some((r) => {
+    if (!isSameTeacherIdOrName(r.reviewer_id, r.reviewer_name, teacher)) return false;
+    if (
+      !isCompleted &&
+      r.stage_order === currentStageOrder &&
+      (r.status === 'needs_revision' || r.status === 'rejected')
+    ) {
+      return false;
+    }
+    return true;
+  });
+  if (matchedStageReview) {
+    return true;
+  }
+
   if (isSameTeacherIdOrName(plan.reviewed_by, plan.reviewer_name, teacher)) {
+    if (!isCompleted) {
+      const hasCurrentStageRejection = stageReviews.some(
+        (r) =>
+          r.stage_order === currentStageOrder &&
+          (r.status === 'needs_revision' || r.status === 'rejected') &&
+          isSameTeacherIdOrName(r.reviewer_id, r.reviewer_name, teacher)
+      );
+      const isLegacyResubmitted =
+        String(plan.submitted_at || '').includes('ส่งแก้ไขใหม่') ||
+        String(plan.review_comment || '').includes('[ส่งใหม่') ||
+        String(plan.admin_notes || '').includes('ส่งกลับแก้ไข:') ||
+        String(plan.admin_notes || '').includes('ส่งแก้ไขใหม่');
+
+      if (hasCurrentStageRejection || isLegacyResubmitted) {
+        return false;
+      }
+    }
     return true;
   }
-  if (
-    plan.stage_reviews &&
-    plan.stage_reviews.some((r) => isSameTeacherIdOrName(r.reviewer_id, r.reviewer_name, teacher))
-  ) {
-    return true;
-  }
+
   return false;
 };
 

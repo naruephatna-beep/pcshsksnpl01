@@ -7,7 +7,7 @@ import {
   isTeacherAdmin,
 } from '../types';
 import { formatGoogleDriveImageUrl, getInitials } from '../utils/imageUtils';
-import { formatThaiDateTime } from '../utils/deadlineUtils';
+import { formatThaiDateTime, parseDateTimestamp } from '../utils/deadlineUtils';
 import { resolvePrimaryPlanFileUrl, isValidHttpFileUrl } from '../utils/fileLinkUtils';
 import {
   FileText,
@@ -210,8 +210,8 @@ export const TeacherDocumentBreakdown: React.FC<TeacherDocumentBreakdownProps> =
       if (teacherPlans.length > 0) {
         const sorted = [...teacherPlans].sort(
           (a, b) =>
-            new Date(b.submitted_at || 0).getTime() -
-            new Date(a.submitted_at || 0).getTime()
+            parseDateTimestamp(b.submitted_at) -
+            parseDateTimestamp(a.submitted_at)
         );
         latestSubmissionDate = sorted[0].submitted_at;
       }

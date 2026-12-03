@@ -48,6 +48,7 @@ import {
   Sparkles,
   Eye,
   Zap,
+  Clock,
 } from 'lucide-react';
 import {
   sendAcademicEmailOneClick,
@@ -434,14 +435,30 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
     e.preventDefault();
     setValidationError(null);
 
-    // Item 4: Enforce feedback when rejecting/needs_revision
+    const isMultiFile = attachedFiles.length > 1;
     const isOverallRevision = status === 'needs_revision';
-    const hasRejectedFiles = attachedFiles.length > 1 && fileReviews.some((f) => f.status === 'needs_revision');
+    const hasRejectedFiles = isMultiFile && fileReviews.some((f) => f.status === 'needs_revision');
+    const hasPendingFiles = isMultiFile && fileReviews.some((f) => f.status === 'pending');
 
+    if (status === 'approved' && hasRejectedFiles) {
+      setValidationError(
+        '⚠️ ไม่สามารถอนุมัติภาพรวมได้ เนื่องจากยังมีไฟล์ที่ถูกตั้งเป็น "ตีกลับให้แก้ไข" กรุณากด "✅ ให้ผ่านไฟล์นี้" ให้ครบทุกไฟล์ก่อน'
+      );
+      return;
+    }
+
+    if (status === 'approved' && hasPendingFiles) {
+      setValidationError(
+        '⚠️ มีไฟล์ที่ครูส่งแก้ไขใหม่ (รอตรวจใหม่) ยังไม่ได้ตัดสินผล กรุณากด "✅ ให้ผ่านไฟล์นี้" หรือ "⚠️ ตีกลับให้แก้ไฟล์นี้" ในแต่ละไฟล์ให้ครบก่อนบันทึก'
+      );
+      return;
+    }
+
+    // Item 4: Enforce feedback when rejecting/needs_revision
     if (isOverallRevision || hasRejectedFiles) {
       const hasGeneralComment = comment.trim().length > 0;
       const hasAnyFileComment =
-        attachedFiles.length > 1 &&
+        isMultiFile &&
         fileReviews.some((f) => f.status === 'needs_revision' && f.comment && f.comment.trim().length > 0);
 
       if (!hasGeneralComment && !hasAnyFileComment) {
@@ -488,7 +505,12 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
     if (attachedFiles.length > 1 && finalFileReviews && finalFileReviews.length > 0) {
       const approvedCount = finalFileReviews.filter((f) => f.status === 'approved').length;
       const breakdownRows = finalFileReviews.map((fr, idx) => {
-        const stLabel = fr.status === 'approved' ? '✓ ผ่าน' : '⚠️ ตีกลับให้แก้ไข';
+        const stLabel =
+          fr.status === 'approved'
+            ? '✓ ผ่าน'
+            : fr.status === 'pending'
+            ? '⏳ รอตรวจใหม่'
+            : '⚠️ ตีกลับให้แก้ไข';
         const scoreText = !isApprovalOnly && fr.total_score !== undefined ? ` (${fr.total_score}%)` : '';
         const noteText = fr.comment?.trim() ? ` - ข้อเสนอแนะ: ${fr.comment.trim()}` : '';
         return `${idx + 1}. [${stLabel}${scoreText}] ${fr.file_name}${noteText}`;
@@ -1159,8 +1181,9 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                     {attachedFiles.map((file, idx) => {
                       const fr = fileReviews[idx] || fileReviews[0];
                       const isApproved = fr?.status === 'approved';
+                      const isPending = fr?.status === 'pending';
                       const isSelected = activeFileIndex === idx;
-                      const score = fr?.total_score || (fr?.rubric_scores ? calcRubricScore(fr.rubric_scores) : 100);
+                      const score = fr?.total_score ?? (fr?.rubric_scores ? calcRubricScore(fr.rubric_scores) : 100);
 
                       return (
                         <button
@@ -1185,9 +1208,11 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                           <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
                             isApproved
                               ? isSelected ? 'bg-emerald-500 text-white' : 'bg-emerald-100 text-emerald-800'
+                              : isPending
+                              ? isSelected ? 'bg-sky-500 text-white' : 'bg-sky-100 text-sky-800'
                               : isSelected ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-800'
                           }`}>
-                            {isApproved ? `✓ ผ่าน (${score}%)` : `⚠️ แก้ไข (${score}%)`}
+                            {isApproved ? `✓ ผ่าน (${score}%)` : isPending ? '⏳ รอตรวจใหม่' : `⚠️ แก้ไข (${score}%)`}
                           </span>
                         </button>
                       );
@@ -1200,8 +1225,10 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                   const currentReview = fileReviews[activeFileIndex] || fileReviews[0];
                   const currentFile = attachedFiles[activeFileIndex] || attachedFiles[0];
                   const isCurrentApproved = currentReview?.status === 'approved';
+                  const isCurrentPending = currentReview?.status === 'pending';
+                  const isCurrentRevision = currentReview?.status === 'needs_revision';
                   const currentScores = currentReview?.rubric_scores || rubrics;
-                  const currentScorePercent = currentReview?.total_score || calcRubricScore(currentScores);
+                  const currentScorePercent = currentReview?.total_score ?? calcRubricScore(currentScores);
 
                   return (
                     <div className="p-4 sm:p-5 rounded-2xl border-2 border-indigo-200/80 bg-white shadow-xs space-y-4">
@@ -1215,6 +1242,11 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                             <span className="text-xs font-bold text-slate-800 truncate">
                               {currentFile?.file_name}
                             </span>
+                            {isCurrentPending && (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
+                                ⏳ ส่งแก้ไขใหม่ รอตรวจ
+                              </span>
+                            )}
                           </div>
                           {currentFile?.file_size && (
                             <span className="text-[11px] text-slate-400 font-mono">
@@ -1234,6 +1266,13 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                           </a>
                         )}
                       </div>
+
+                      {isCurrentPending && (
+                        <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 font-medium flex items-center gap-2">
+                          <Clock className="w-4 h-4 text-sky-600 shrink-0" />
+                          <span>ไฟล์นี้คุณครูส่งแก้ไขกลับมาใหม่ กรุณาตรวจสอบแล้วกดเลือกว่า &ldquo;ให้ผ่านไฟล์นี้&rdquo; หรือ &ldquo;ตีกลับให้แก้ไฟล์นี้&rdquo;</span>
+                        </div>
+                      )}
 
                       {/* File Decision: Approve vs Needs Revision */}
                       <div>
@@ -1270,15 +1309,15 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                             type="button"
                             onClick={() => handleUpdateFileStatus(activeFileIndex, 'needs_revision')}
                             className={`flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                              !isCurrentApproved
+                              isCurrentRevision
                                 ? 'border-rose-500 bg-rose-50/80 text-rose-950 shadow-xs'
                                 : 'border-slate-200 hover:border-slate-300 bg-white text-slate-700'
                             }`}
                           >
                             <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                              !isCurrentApproved ? 'border-rose-600 bg-rose-600' : 'border-slate-300'
+                              isCurrentRevision ? 'border-rose-600 bg-rose-600' : 'border-slate-300'
                             }`}>
-                              {!isCurrentApproved && <div className="w-2 h-2 rounded-full bg-white" />}
+                              {isCurrentRevision && <div className="w-2 h-2 rounded-full bg-white" />}
                             </div>
                             <div>
                               <div className="text-xs sm:text-sm font-bold flex items-center gap-1.5 text-rose-950">
@@ -1415,7 +1454,8 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                         {attachedFiles.map((file, idx) => {
                           const fr = fileReviews[idx] || fileReviews[0];
                           const isApproved = fr?.status === 'approved';
-                          const score = fr?.total_score || (fr?.rubric_scores ? calcRubricScore(fr.rubric_scores) : 100);
+                          const isPending = fr?.status === 'pending';
+                          const score = fr?.total_score ?? (fr?.rubric_scores ? calcRubricScore(fr.rubric_scores) : 100);
 
                           return (
                             <tr
@@ -1432,14 +1472,16 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                                 <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                   isApproved
                                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                    : isPending
+                                    ? 'bg-sky-100 text-sky-800 border border-sky-300'
                                     : 'bg-rose-100 text-rose-800 border border-rose-300'
                                 }`}>
-                                  {isApproved ? '✓ ผ่าน' : '⚠️ ตีกลับแก้ไข'}
+                                  {isApproved ? '✓ ผ่าน' : isPending ? '⏳ รอตรวจใหม่' : '⚠️ ตีกลับแก้ไข'}
                                 </span>
                               </td>
                               {!isApprovalOnly && (
                                 <td className="p-2.5 text-center font-mono font-bold text-slate-700">
-                                  {score}%
+                                  {isPending ? '-' : `${score}%`}
                                 </td>
                               )}
                               <td className="p-2.5 text-slate-600 text-[11px] truncate max-w-[200px]" title={fr?.comment || '-'}>
@@ -1454,7 +1496,7 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                                   }}
                                   className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
                                 >
-                                  แก้ไข
+                                  {isPending ? 'ตรวจ' : 'แก้ไข'}
                                 </button>
                               </td>
                             </tr>
@@ -1470,6 +1512,13 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
                       <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                       <span>
                         มี <strong>{fileReviews.filter((f) => f.status === 'needs_revision').length} ไฟล์</strong> ที่ต้องปรับปรุงแก้ไข ระบบจึงตั้งสถานะภาพรวมของทั้งคำขอเป็น <strong>&ldquo;ส่งกลับเพื่อปรับปรุงแก้ไข&rdquo;</strong> โดยอัตโนมัติ
+                      </span>
+                    </div>
+                  ) : fileReviews.some((f) => f.status === 'pending') ? (
+                    <div className="p-3 bg-sky-50 border border-sky-200 rounded-xl flex items-center gap-2 text-xs text-sky-900 font-medium">
+                      <Clock className="w-4 h-4 text-sky-600 shrink-0" />
+                      <span>
+                        มี <strong>{fileReviews.filter((f) => f.status === 'pending').length} ไฟล์</strong> ที่คุณครูส่งแก้ไขใหม่ รอการตรวจสอบและกดตัดสินผลจากท่าน
                       </span>
                     </div>
                   ) : (
