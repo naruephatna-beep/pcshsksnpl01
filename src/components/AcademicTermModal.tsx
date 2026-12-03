@@ -37,6 +37,7 @@ import {
   FolderSync,
   Sparkles,
 } from 'lucide-react';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface AcademicTermModalProps {
   isOpen: boolean;
@@ -148,6 +149,12 @@ export const AcademicTermModal: React.FC<AcademicTermModalProps> = ({
       totalCount: plansToPurge.length,
     };
   }, [allPlans, targetTerm, deadlineConfigs]);
+
+  useModalEscape(
+    isOpen,
+    onClose,
+    isProcessing || isMigratingDrive || confirmSwitchOpen || confirmPurgeOnlyOpen
+  );
 
   if (!isOpen) return null;
 
@@ -298,7 +305,12 @@ export const AcademicTermModal: React.FC<AcademicTermModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
-      <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="academic-term-modal-title"
+        className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-200"
+      >
         {/* Header */}
         <div className="bg-[#0B1329] text-white p-5 sm:p-6 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -309,7 +321,7 @@ export const AcademicTermModal: React.FC<AcademicTermModalProps> = ({
               <span className="text-[11px] font-mono font-bold text-amber-400 uppercase tracking-wider block">
                 Academic Year & Semester Control
               </span>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+              <h2 id="academic-term-modal-title" className="text-lg sm:text-xl font-bold tracking-tight text-white">
                 จัดการปีการศึกษา ภาคเรียน & คลังเอกสาร Google Drive
               </h2>
             </div>

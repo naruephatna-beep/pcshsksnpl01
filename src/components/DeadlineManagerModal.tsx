@@ -69,6 +69,7 @@ import {
   sendAcademicEmailOneClick,
   ACADEMIC_SENDER_NAME,
 } from '../services/emailService';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface DeadlineManagerModalProps {
   isOpen: boolean;
@@ -452,6 +453,20 @@ export const DeadlineManagerModal: React.FC<DeadlineManagerModalProps> = ({
       });
     }
   }, [isOpen, isSupabaseConnected]);
+
+  const hasChildOrBusyState = Boolean(
+    taskModal?.isOpen ||
+      previewTask ||
+      confirmAction ||
+      showJsonModal ||
+      broadcastConfig ||
+      isBroadcastingEmail ||
+      isSavingStatuses ||
+      isBulkUpdating ||
+      isSyncingCloud
+  );
+
+  useModalEscape(isOpen, onClose, hasChildOrBusyState);
 
   if (!isOpen) return null;
 
@@ -997,7 +1012,12 @@ export const DeadlineManagerModal: React.FC<DeadlineManagerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto sm:my-6 flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="deadline-manager-modal-title"
+        className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto sm:my-6 flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-200"
+      >
         {/* Header */}
         <div className="relative bg-[#0B1329] p-4 sm:p-5 text-white shrink-0 border-b border-slate-800">
           <button
@@ -1017,7 +1037,10 @@ export const DeadlineManagerModal: React.FC<DeadlineManagerModalProps> = ({
                 <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
                 <span>เมนูผู้ดูแลระบบ</span>
               </div>
-              <h2 className="text-base sm:text-xl font-bold tracking-tight text-white truncate">
+              <h2
+                id="deadline-manager-modal-title"
+                className="text-base sm:text-xl font-bold tracking-tight text-white truncate"
+              >
                 เพิ่ม / แก้ไขงานที่ให้ครูส่ง
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5 line-clamp-1">

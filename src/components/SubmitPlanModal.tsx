@@ -26,6 +26,7 @@ import confetti from 'canvas-confetti';
 import { PdfPermissionNotice } from './PdfPermissionNotice';
 import { uploadPdfFileToGoogleDrive } from '../services/googleDriveService';
 import { getEffectiveSampleUrl, renderTextWithLinks } from './TeacherAssignmentNotification';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface SubmitPlanModalProps {
   currentTeacher: Teacher;
@@ -188,6 +189,8 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
       setError('');
     }
   }, [isOpen, initialPlanType, activeTerm.academic_year, activeTerm.semester]);
+
+  useModalEscape(isOpen, onClose, isSubmitting || Boolean(uploadingItemId));
 
   if (!isOpen) return null;
 
@@ -415,7 +418,12 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="ส่งแผนการจัดการเรียนรู้หรือเอกสารวิชาการ"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto"
+    >
       <div className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto sm:my-6 flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="relative bg-[#0B1329] p-4 sm:p-5 text-white shrink-0 border-b border-slate-800">

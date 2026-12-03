@@ -43,6 +43,7 @@ import {
   CheckCircle2,
   Save,
 } from 'lucide-react';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface StaffStructureManagerModalProps {
   isOpen: boolean;
@@ -568,11 +569,22 @@ export const StaffStructureManagerModal: React.FC<StaffStructureManagerModalProp
     }
   };
 
+  const hasChildOrBusyState = Boolean(
+    isSavingAll || isAddingDept || isAddingBranch || appointingDeptId || appointingBranchId
+  );
+
+  useModalEscape(isOpen, onClose, hasChildOrBusyState);
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-5 animate-in fade-in duration-200">
-      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden flex flex-col max-h-[92vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="staff-structure-modal-title"
+        className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header Bar */}
         <div className="bg-[#0B1329] text-white p-5 sm:p-6 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -587,7 +599,10 @@ export const StaffStructureManagerModal: React.FC<StaffStructureManagerModalProp
                 <span className="text-xs text-slate-400">·</span>
                 <span className="text-xs text-slate-300">PCSHS Kalasin</span>
               </div>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5">
+              <h2
+                id="staff-structure-modal-title"
+                className="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5"
+              >
                 การจัดการสมาชิกกลุ่มสาระ & กลุ่มสาขาวิชา & แต่งตั้งหัวหน้า
               </h2>
             </div>

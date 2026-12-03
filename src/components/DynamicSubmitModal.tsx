@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { PdfPermissionNotice } from './PdfPermissionNotice';
 import { getEffectiveSampleUrl, renderTextWithLinks } from './TeacherAssignmentNotification';
+import { useModalEscape } from '../utils/useModalEscape';
 
 export interface DynamicAttachment {
   field_id: string;
@@ -186,6 +187,8 @@ export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
       setActiveItemIndex(0);
     }
   }, [isOpen, config.id, existingSubmission, currentTeacher]);
+
+  useModalEscape(isOpen, onClose, isSubmitting || Boolean(uploadingFieldId));
 
   if (!isOpen) return null;
 
@@ -626,7 +629,12 @@ export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto sm:my-6 flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={config.name ? `แบบฟอร์มส่งภาระงาน: ${config.name}` : 'แบบฟอร์มส่งภาระงานวิชาการ'}
+        className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto sm:my-6 flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-200"
+      >
         {/* Header */}
         <div className="relative bg-[#0B1329] p-4 sm:p-5 text-white shrink-0 border-b border-slate-800">
           <button

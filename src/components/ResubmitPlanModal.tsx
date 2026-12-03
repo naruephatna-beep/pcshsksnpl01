@@ -22,6 +22,7 @@ import {
   syncNotesForSingleFileUrl,
   syncNotesForMultiFileAttachments,
 } from '../utils/fileLinkUtils';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface ResubmitPlanModalProps {
   isOpen: boolean;
@@ -52,6 +53,8 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
   const [isPermissionConfirmed, setIsPermissionConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useModalEscape(Boolean(isOpen && plan), onClose, isSubmitting);
 
   // Track multi-files if submission had multiple attachments
   const [multiFiles, setMultiFiles] = useState<ResubmitFileItem[]>([]);
@@ -387,6 +390,9 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="resubmit-plan-modal-title"
       onClick={(e) => {
         if (!isSubmitting && e.target === e.currentTarget) onClose();
       }}
@@ -406,7 +412,7 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
               <span className="text-[11px] uppercase tracking-wider font-semibold text-amber-400">
                 Resubmit Lesson Plan
               </span>
-              <h2 className="text-lg font-bold">ส่งแผนการสอนใหม่อีกครั้ง</h2>
+              <h2 id="resubmit-plan-modal-title" className="text-lg font-bold">ส่งแผนการสอนใหม่อีกครั้ง</h2>
               <p className="text-xs text-slate-400 mt-0.5">
                 {isMultiMode
                   ? 'แก้ไขเฉพาะไฟล์ที่กรรมการตีกลับ โดยไฟล์ที่ผ่านแล้วจะถูกเก็บรักษาไว้โดยอัตโนมัติ'
@@ -415,8 +421,10 @@ export const ResubmitPlanModal: React.FC<ResubmitPlanModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             disabled={isSubmitting}
+            aria-label="ปิดหน้าต่าง"
             className="p-2 text-slate-400 hover:text-white bg-white/5 hover:bg-white/15 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />

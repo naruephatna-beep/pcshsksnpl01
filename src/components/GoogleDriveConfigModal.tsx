@@ -41,6 +41,7 @@ import {
   ACADEMIC_SENDER_EMAIL,
   ACADEMIC_SENDER_NAME,
 } from '../services/emailService';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface GoogleDriveConfigModalProps {
   isOpen: boolean;
@@ -183,6 +184,12 @@ export const GoogleDriveConfigModal: React.FC<GoogleDriveConfigModalProps> = ({
     }
   };
 
+  useModalEscape(
+    isOpen,
+    onClose,
+    isTesting || isSaving || isSavingPattern || isTestingEmail
+  );
+
   if (!isOpen) return null;
 
   const handleCopyCode = () => {
@@ -244,7 +251,12 @@ export const GoogleDriveConfigModal: React.FC<GoogleDriveConfigModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="gdrive-config-modal-title"
+        className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
         <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-slate-900 p-5 sm:p-6 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -267,7 +279,7 @@ export const GoogleDriveConfigModal: React.FC<GoogleDriveConfigModalProps> = ({
                   </span>
                 )}
               </div>
-              <h2 className="text-lg sm:text-xl font-black text-white">
+              <h2 id="gdrive-config-modal-title" className="text-lg sm:text-xl font-black text-white">
                 ตั้งค่าระบบบันทึก PDF เข้า Google Drive อัตโนมัติ
               </h2>
             </div>
@@ -275,6 +287,7 @@ export const GoogleDriveConfigModal: React.FC<GoogleDriveConfigModalProps> = ({
           <button
             onClick={onClose}
             className="text-white/70 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors cursor-pointer"
+            aria-label="ปิดหน้าต่าง"
           >
             <X className="w-5 h-5" />
           </button>

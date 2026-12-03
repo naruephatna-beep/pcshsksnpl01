@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { Suspense, useMemo, useRef, useState } from 'react';
 import { Teacher } from '../types';
 import { verifyTeacherCredentials } from '../services/authService';
 import { INITIAL_TEACHERS } from '../data/initialTeachers';
@@ -22,7 +22,9 @@ import {
   SeasonalThemeMeta,
 } from '../services/seasonalThemeService';
 import { SeasonalParticlesOverlay, SeasonalThemeIcon } from './SeasonalDecorations';
-import { UserManualModal } from './UserManualModal';
+import { lazyNamed, ChunkErrorBoundary, LazyModalFallback } from '../utils/lazyNamed';
+
+const UserManualModal = lazyNamed(() => import('./UserManualModal'), 'UserManualModal');
 
 interface LoginScreenProps {
   teachers: Teacher[];
@@ -385,12 +387,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="login-email-input" className="block text-xs font-bold text-slate-700 mb-1">
                     อีเมล หรือ Teacher_ID <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative group">
                     <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-amber-600 transition-colors absolute left-3 top-3.5" />
                     <input
+                      id="login-email-input"
                       type="text"
                       required
                       value={email}
@@ -426,7 +429,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-bold text-slate-700">
+                    <label htmlFor="login-password-input" className="block text-xs font-bold text-slate-700">
                       รหัสผ่าน <span className="text-rose-500">*</span>
                     </label>
                     <span className="text-[11px] text-slate-400 font-mono">
@@ -436,6 +439,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   <div className="relative group">
                     <Lock className="w-4 h-4 text-slate-400 group-focus-within:text-amber-600 transition-colors absolute left-3 top-3.5" />
                     <input
+                      id="login-password-input"
                       type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
@@ -501,11 +505,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <p>© 2026 โรงเรียนวิทยาศาสตร์จุฬาภรณราชวิทยาลัย กาฬสินธุ์</p>
       </footer>
 
-      <UserManualModal
-        isOpen={isManualOpen}
-        onClose={() => setIsManualOpen(false)}
-        currentTeacher={null}
-      />
+      {isManualOpen && (
+        <ChunkErrorBoundary onReset={() => setIsManualOpen(false)}>
+          <Suspense fallback={<LazyModalFallback />}>
+            <UserManualModal
+              isOpen={isManualOpen}
+              onClose={() => setIsManualOpen(false)}
+              currentTeacher={null}
+            />
+          </Suspense>
+        </ChunkErrorBoundary>
+      )}
     </div>
   );
 };

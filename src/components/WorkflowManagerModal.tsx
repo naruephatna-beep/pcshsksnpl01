@@ -60,6 +60,7 @@ import {
   Settings,
   Search,
 } from 'lucide-react';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface WorkflowManagerModalProps {
   isOpen: boolean;
@@ -518,11 +519,18 @@ export const WorkflowManagerModal: React.FC<WorkflowManagerModalProps> = ({
     });
   }, [sampleTeacher, selectedDocType, currentWorkflow.id, stages, teachers, departments, branches]);
 
+  useModalEscape(isOpen, onClose, isAddDocTypeModalOpen);
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-5 animate-in fade-in duration-200">
-      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="workflow-manager-modal-title"
+        className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
         <div className="bg-[#0B1329] text-white p-5 sm:p-6 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -537,7 +545,10 @@ export const WorkflowManagerModal: React.FC<WorkflowManagerModalProps> = ({
                 <span className="text-xs text-slate-400">·</span>
                 <span className="text-xs text-slate-300">จ.ภ. กาฬสินธุ์</span>
               </div>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5">
+              <h2
+                id="workflow-manager-modal-title"
+                className="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5"
+              >
                 การตั้งค่าสายงานอนุมัติ ผู้ตรวจ & ลำดับการประเมินแยกตามประเภทเอกสาร
               </h2>
             </div>

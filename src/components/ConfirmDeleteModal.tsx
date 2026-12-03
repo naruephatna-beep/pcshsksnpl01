@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { LessonPlan } from '../types';
 import { Trash2, AlertTriangle, X, Loader2 } from 'lucide-react';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface ConfirmDeleteModalProps {
   isOpen: boolean;
@@ -16,6 +17,8 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
   onConfirm,
 }) => {
   const [isDeleting, setIsDeleting] = useState(false);
+
+  useModalEscape(Boolean(isOpen && plan), onClose, isDeleting);
 
   if (!isOpen || !plan) return null;
 
@@ -33,6 +36,9 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-delete-modal-title"
       onClick={(e) => {
         if (!isDeleting && e.target === e.currentTarget) onClose();
       }}
@@ -49,13 +55,15 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
               <Trash2 className="w-5 h-5 text-rose-400" />
             </div>
             <div>
-              <h3 className="text-base font-bold">ยืนยันการลบแผนการสอน</h3>
+              <h3 id="confirm-delete-modal-title" className="text-base font-bold">ยืนยันการลบแผนการสอน</h3>
               <p className="text-xs text-slate-400">โปรดยืนยันการลบข้อมูลนี้</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             disabled={isDeleting}
+            aria-label="ปิดหน้าต่าง"
             className="p-1.5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/15 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />

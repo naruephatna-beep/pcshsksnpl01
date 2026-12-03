@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import {
   Teacher,
   LessonPlan,
@@ -24,7 +24,9 @@ import {
   saveLocalActiveTerm,
   isPlanInActiveTerm,
 } from './utils/academicTermUtils';
-import { AcademicTermModal } from './components/AcademicTermModal';
+import { lazyNamed, ChunkErrorBoundary, LazyModalFallback, LazySectionFallback } from './utils/lazyNamed';
+
+const AcademicTermModal = lazyNamed(() => import('./components/AcademicTermModal'), 'AcademicTermModal');
 import {
   fetchTeachers,
   getLocalTeachers,
@@ -67,27 +69,27 @@ import {
 import { Navbar } from './components/Navbar';
 import { triggerSchoolCelebration } from './utils/confettiUtils';
 import { DashboardStats } from './components/DashboardStats';
-import { ExecutiveDashboard } from './components/ExecutiveDashboard';
+const ExecutiveDashboard = lazyNamed(() => import('./components/ExecutiveDashboard'), 'ExecutiveDashboard');
 import { LessonPlanCard } from './components/LessonPlanCard';
-import { SubmitPlanModal } from './components/SubmitPlanModal';
-import { ReviewPlanModal } from './components/ReviewPlanModal';
-import { ProfileModal } from './components/ProfileModal';
-import { ForcePasswordModal } from './components/ForcePasswordModal';
-import { LoginModal } from './components/LoginModal';
+const SubmitPlanModal = lazyNamed(() => import('./components/SubmitPlanModal'), 'SubmitPlanModal');
+const ReviewPlanModal = lazyNamed(() => import('./components/ReviewPlanModal'), 'ReviewPlanModal');
+const ProfileModal = lazyNamed(() => import('./components/ProfileModal'), 'ProfileModal');
+const ForcePasswordModal = lazyNamed(() => import('./components/ForcePasswordModal'), 'ForcePasswordModal');
+const LoginModal = lazyNamed(() => import('./components/LoginModal'), 'LoginModal');
 import { LoginScreen } from './components/LoginScreen';
-import { SubmissionReceiptModal } from './components/SubmissionReceiptModal';
+const SubmissionReceiptModal = lazyNamed(() => import('./components/SubmissionReceiptModal'), 'SubmissionReceiptModal');
 import { getDatabaseProvider, savePlanToCloudflare } from './services/cloudflareClient';
-import { TeacherDirectoryModal } from './components/TeacherDirectoryModal';
-import { FileStorageInfoModal } from './components/FileStorageInfoModal';
-import { AdminTrackerModal } from './components/AdminTrackerModal';
-import { EditPlanModal } from './components/EditPlanModal';
-import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
-import { ResubmitPlanModal } from './components/ResubmitPlanModal';
+const TeacherDirectoryModal = lazyNamed(() => import('./components/TeacherDirectoryModal'), 'TeacherDirectoryModal');
+const FileStorageInfoModal = lazyNamed(() => import('./components/FileStorageInfoModal'), 'FileStorageInfoModal');
+const AdminTrackerModal = lazyNamed(() => import('./components/AdminTrackerModal'), 'AdminTrackerModal');
+const EditPlanModal = lazyNamed(() => import('./components/EditPlanModal'), 'EditPlanModal');
+const ConfirmDeleteModal = lazyNamed(() => import('./components/ConfirmDeleteModal'), 'ConfirmDeleteModal');
+const ResubmitPlanModal = lazyNamed(() => import('./components/ResubmitPlanModal'), 'ResubmitPlanModal');
 import { LoadingScreen } from './components/LoadingScreen';
-import { DeadlineManagerModal } from './components/DeadlineManagerModal';
+const DeadlineManagerModal = lazyNamed(() => import('./components/DeadlineManagerModal'), 'DeadlineManagerModal');
 import { TeacherAssignmentNotification } from './components/TeacherAssignmentNotification';
-import { DynamicSubmitModal } from './components/DynamicSubmitModal';
-import { GoogleDriveConfigModal } from './components/GoogleDriveConfigModal';
+const DynamicSubmitModal = lazyNamed(() => import('./components/DynamicSubmitModal'), 'DynamicSubmitModal');
+const GoogleDriveConfigModal = lazyNamed(() => import('./components/GoogleDriveConfigModal'), 'GoogleDriveConfigModal');
 import {
   DEFAULT_GDRIVE_WEBHOOK_URL,
   STORAGE_KEY_GDRIVE_WEBHOOK,
@@ -109,7 +111,7 @@ import {
   SeasonalParticlesOverlay,
   SeasonalBannerBar,
 } from './components/SeasonalDecorations';
-import { SeasonalThemeModal } from './components/SeasonalThemeModal';
+const SeasonalThemeModal = lazyNamed(() => import('./components/SeasonalThemeModal'), 'SeasonalThemeModal');
 import {
   DEFAULT_DEPARTMENTS,
   DEFAULT_BRANCHES,
@@ -132,11 +134,11 @@ import {
   isAdminAllowedOnStage,
   sanitizeStaleAdminAssignments,
 } from './services/departmentWorkflowService';
-import { StaffStructureManagerModal } from './components/StaffStructureManagerModal';
-import { WorkflowManagerModal } from './components/WorkflowManagerModal';
-import { AllDocumentsPermissionModal } from './components/AllDocumentsPermissionModal';
-import { ReviewerWorkloadModal } from './components/ReviewerWorkloadModal';
-import { UserManualModal } from './components/UserManualModal';
+const StaffStructureManagerModal = lazyNamed(() => import('./components/StaffStructureManagerModal'), 'StaffStructureManagerModal');
+const WorkflowManagerModal = lazyNamed(() => import('./components/WorkflowManagerModal'), 'WorkflowManagerModal');
+const AllDocumentsPermissionModal = lazyNamed(() => import('./components/AllDocumentsPermissionModal'), 'AllDocumentsPermissionModal');
+const ReviewerWorkloadModal = lazyNamed(() => import('./components/ReviewerWorkloadModal'), 'ReviewerWorkloadModal');
+const UserManualModal = lazyNamed(() => import('./components/UserManualModal'), 'UserManualModal');
 import { Sidebar } from './components/Sidebar';
 import { LessonPlanTableRow } from './components/LessonPlanTableRow';
 import { DeadlineCountdownBanner } from './components/DeadlineCountdownBanner';
@@ -180,7 +182,7 @@ import {
   Workflow as WorkflowIcon,
   ArrowUp,
 } from 'lucide-react';
-import { CommandPaletteModal } from './components/CommandPaletteModal';
+const CommandPaletteModal = lazyNamed(() => import('./components/CommandPaletteModal'), 'CommandPaletteModal');
 
 export default function App() {
   const [teachers, setTeachers] = useState<Teacher[]>(() => getLocalTeachers());
@@ -2628,6 +2630,7 @@ export default function App() {
             setIsProfileModalOpen(true);
           }}
           onOpenDirectoryModal={() => setIsDirectoryModalOpen(true)}
+          teachersCount={teachers.length}
           onOpenAdminTrackerModal={handleOpenAdminTracker}
           onOpenDeadlineManager={() => setIsDeadlineModalOpen(true)}
           onOpenGoogleDriveConfig={() => setIsGoogleDriveModalOpen(true)}
@@ -2681,6 +2684,7 @@ export default function App() {
                 setIsProfileModalOpen(true);
               }}
               onOpenDirectoryModal={() => setIsDirectoryModalOpen(true)}
+              teachersCount={teachers.length}
               onOpenAdminTrackerModal={handleOpenAdminTracker}
               onOpenDeadlineManager={() => setIsDeadlineModalOpen(true)}
               onOpenGoogleDriveConfig={() => setIsGoogleDriveModalOpen(true)}
@@ -3291,18 +3295,22 @@ export default function App() {
         {/* Content Display: Either Executive Dashboard OR Plans Grid */}
         {isAdmin && mainView === 'executive' ? (
           <div id="executive-dashboard-section" className="scroll-mt-20">
-            <ExecutiveDashboard
-              teachers={teachers}
-              plans={activeTermPlans}
-              currentTeacher={currentTeacher}
-              deadlineConfigs={deadlineConfigs}
-              executiveMode={executiveMode}
-              onExecutiveModeChange={setExecutiveMode}
-              onOpenPlan={(plan) => setSelectedPlanForReview(plan)}
-              onOpenDeadlineManager={() => setIsDeadlineModalOpen(true)}
-              onOpenDirectoryModal={() => setIsDirectoryModalOpen(true)}
-              onOpenReviewerWorkload={() => setIsReviewerWorkloadModalOpen(true)}
-            />
+            <ChunkErrorBoundary>
+              <Suspense fallback={<LazySectionFallback />}>
+                <ExecutiveDashboard
+                  teachers={teachers}
+                  plans={activeTermPlans}
+                  currentTeacher={currentTeacher}
+                  deadlineConfigs={deadlineConfigs}
+                  executiveMode={executiveMode}
+                  onExecutiveModeChange={setExecutiveMode}
+                  onOpenPlan={(plan) => setSelectedPlanForReview(plan)}
+                  onOpenDeadlineManager={() => setIsDeadlineModalOpen(true)}
+                  onOpenDirectoryModal={() => setIsDirectoryModalOpen(true)}
+                  onOpenReviewerWorkload={() => setIsReviewerWorkloadModalOpen(true)}
+                />
+              </Suspense>
+            </ChunkErrorBoundary>
           </div>
         ) : (
           <>
@@ -4389,13 +4397,15 @@ export default function App() {
     )}
   </main>
 
-      {/* Mandatory Force Password Change Modal (Pass === '12345') */}
-      {mustForceChangePassword && currentTeacher && (
-        <ForcePasswordModal
-          teacher={currentTeacher}
-          onPasswordChanged={handlePasswordChanged}
-        />
-      )}
+      <ChunkErrorBoundary>
+        <Suspense fallback={<LazyModalFallback />}>
+          {/* Mandatory Force Password Change Modal (Pass === '12345') */}
+          {mustForceChangePassword && currentTeacher && (
+            <ForcePasswordModal
+              teacher={currentTeacher}
+              onPasswordChanged={handlePasswordChanged}
+            />
+          )}
 
       {/* Submit Plan Modal */}
       {currentTeacher && isSubmitModalOpen && (
@@ -4637,7 +4647,7 @@ export default function App() {
       )}
 
       {/* Dynamic Assignment Submit Modal (when task has custom fields & dropdowns) */}
-      {currentTeacher && selectedDynamicConfig && (
+      {currentTeacher && selectedDynamicConfig && isDynamicSubmitModalOpen && (
         <DynamicSubmitModal
           currentTeacher={currentTeacher}
           config={selectedDynamicConfig}
@@ -4844,14 +4854,16 @@ export default function App() {
         />
       )}
 
-      {/* User Manual Modal (All Roles) */}
-      {isUserManualOpen && (
-        <UserManualModal
-          isOpen={isUserManualOpen}
-          onClose={() => setIsUserManualOpen(false)}
-          currentTeacher={currentTeacher}
-        />
-      )}
+          {/* User Manual Modal (All Roles) */}
+          {isUserManualOpen && (
+            <UserManualModal
+              isOpen={isUserManualOpen}
+              onClose={() => setIsUserManualOpen(false)}
+              currentTeacher={currentTeacher}
+            />
+          )}
+        </Suspense>
+      </ChunkErrorBoundary>
 
       {/* Mobile Floating Bottom Navigation Bar: สะดวกใช้งานบนมือถือด้วยนิ้วโป้งเดียว (Style 4: แสด-กรมท่า) */}
       {currentTeacher && (
@@ -4941,56 +4953,60 @@ export default function App() {
       )}
 
       {/* Command Palette (Ctrl+K / ⌘K) */}
-      {currentTeacher && (
-        <CommandPaletteModal
-          isOpen={isCommandPaletteOpen}
-          onClose={() => setIsCommandPaletteOpen(false)}
-          currentTeacher={currentTeacher}
-          isAdmin={isAdmin}
-          plans={activeTermPlans}
-          teachers={teachers}
-          assignedToMeCount={assignedToMeCount}
-          onOpenSubmit={() => {
-            setSubmitModalInitialType(undefined);
-            setIsSubmitModalOpen(true);
-          }}
-          onJumpToReviewQueue={() => {
-            setMainView('plans');
-            setViewTab('assigned_to_me');
-            setTimeout(() => {
-              document.getElementById('lesson-plans-section')?.scrollIntoView({ behavior: 'smooth' });
-            }, 80);
-          }}
-          onJumpToMyPlans={() => {
-            setMainView('plans');
-            setViewTab('all');
-            setTimeout(() => {
-              document.getElementById('lesson-plans-section')?.scrollIntoView({ behavior: 'smooth' });
-            }, 80);
-          }}
-          onOpenProfile={() => {
-            setTeacherToEdit(currentTeacher);
-            setIsProfileModalOpen(true);
-          }}
-          onOpenDirectory={() => setIsDirectoryModalOpen(true)}
-          onOpenPlanReview={(plan) => setSelectedPlanForReview(plan)}
-          onFilterBySearch={(q) => {
-            setMainView('plans');
-            setSearchQuery(q);
-            setTimeout(() => {
-              document.getElementById('lesson-plans-section')?.scrollIntoView({ behavior: 'smooth' });
-            }, 80);
-          }}
-          onOpenExecutive={() => {
-            setMainView('executive');
-            setExecutiveMode('standard');
-          }}
-          onOpenWorkflowManager={() => setIsWorkflowModalOpen(true)}
-          onOpenStaffStructure={() => setIsStaffStructureModalOpen(true)}
-          onOpenReviewerWorkload={() => setIsReviewerWorkloadModalOpen(true)}
-          onOpenDeadlineManager={() => setIsDeadlineModalOpen(true)}
-          onOpenAdminTracker={() => handleOpenAdminTracker('overview')}
-        />
+      {currentTeacher && isCommandPaletteOpen && (
+        <ChunkErrorBoundary onReset={() => setIsCommandPaletteOpen(false)}>
+          <Suspense fallback={<LazyModalFallback />}>
+            <CommandPaletteModal
+              isOpen={isCommandPaletteOpen}
+              onClose={() => setIsCommandPaletteOpen(false)}
+              currentTeacher={currentTeacher}
+              isAdmin={isAdmin}
+              plans={activeTermPlans}
+              teachers={teachers}
+              assignedToMeCount={assignedToMeCount}
+              onOpenSubmit={() => {
+                setSubmitModalInitialType(undefined);
+                setIsSubmitModalOpen(true);
+              }}
+              onJumpToReviewQueue={() => {
+                setMainView('plans');
+                setViewTab('assigned_to_me');
+                setTimeout(() => {
+                  document.getElementById('lesson-plans-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 80);
+              }}
+              onJumpToMyPlans={() => {
+                setMainView('plans');
+                setViewTab('all');
+                setTimeout(() => {
+                  document.getElementById('lesson-plans-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 80);
+              }}
+              onOpenProfile={() => {
+                setTeacherToEdit(currentTeacher);
+                setIsProfileModalOpen(true);
+              }}
+              onOpenDirectory={() => setIsDirectoryModalOpen(true)}
+              onOpenPlanReview={(plan) => setSelectedPlanForReview(plan)}
+              onFilterBySearch={(q) => {
+                setMainView('plans');
+                setSearchQuery(q);
+                setTimeout(() => {
+                  document.getElementById('lesson-plans-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 80);
+              }}
+              onOpenExecutive={() => {
+                setMainView('executive');
+                setExecutiveMode('standard');
+              }}
+              onOpenWorkflowManager={() => setIsWorkflowModalOpen(true)}
+              onOpenStaffStructure={() => setIsStaffStructureModalOpen(true)}
+              onOpenReviewerWorkload={() => setIsReviewerWorkloadModalOpen(true)}
+              onOpenDeadlineManager={() => setIsDeadlineModalOpen(true)}
+              onOpenAdminTracker={() => handleOpenAdminTracker('overview')}
+            />
+          </Suspense>
+        </ChunkErrorBoundary>
       )}
 
       {/* Unobtrusive Floating Back-to-Top Button */}

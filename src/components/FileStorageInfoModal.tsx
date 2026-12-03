@@ -15,6 +15,7 @@ import {
   Server,
   ArrowRight,
 } from 'lucide-react';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface FileStorageInfoModalProps {
   plans: LessonPlan[];
@@ -27,11 +28,18 @@ export const FileStorageInfoModal: React.FC<FileStorageInfoModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  useModalEscape(isOpen, onClose);
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="file-storage-info-modal-title"
+        className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-200"
+      >
         {/* Header */}
         <div className="bg-gradient-to-r from-sky-700 via-indigo-700 to-blue-800 p-6 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -42,12 +50,13 @@ export const FileStorageInfoModal: React.FC<FileStorageInfoModalProps> = ({
               <span className="text-xs uppercase tracking-wider font-semibold text-sky-200">
                 File Storage Architecture
               </span>
-              <h2 className="text-xl font-bold">คลังจัดเก็บไฟล์แผนการสอน</h2>
+              <h2 id="file-storage-info-modal-title" className="text-xl font-bold">คลังจัดเก็บไฟล์แผนการสอน</h2>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-white/80 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors"
+            className="text-white/80 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors cursor-pointer"
+            aria-label="ปิดหน้าต่าง"
           >
             <X className="w-5 h-5" />
           </button>

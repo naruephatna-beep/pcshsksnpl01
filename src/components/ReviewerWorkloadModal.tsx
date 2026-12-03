@@ -33,6 +33,7 @@ import {
   isAdminAllowedOnStage,
   isPlanReviewCompleted,
 } from '../services/departmentWorkflowService';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface ReviewerWorkloadModalProps {
   isOpen: boolean;
@@ -241,6 +242,8 @@ export const ReviewerWorkloadModal: React.FC<ReviewerWorkloadModalProps> = ({
     });
   }, [statsByReviewer, selectedDeptFilter, searchQuery, statusFilter]);
 
+  useModalEscape(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const activeReviewerData = selectedReviewerId
@@ -249,7 +252,12 @@ export const ReviewerWorkloadModal: React.FC<ReviewerWorkloadModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-5 animate-in fade-in duration-200">
-      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reviewer-workload-modal-title"
+        className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
         <div className="bg-[#0B1329] text-white p-5 sm:p-6 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -264,7 +272,7 @@ export const ReviewerWorkloadModal: React.FC<ReviewerWorkloadModalProps> = ({
                 <span className="text-xs text-slate-400">·</span>
                 <span className="text-xs text-slate-300">จ.ภ. กาฬสินธุ์</span>
               </div>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5">
+              <h2 id="reviewer-workload-modal-title" className="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5">
                 ภาระงานผู้ตรวจ & ยอดตรวจจริงของคณะกรรมการ
               </h2>
             </div>

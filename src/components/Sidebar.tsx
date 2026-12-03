@@ -54,6 +54,7 @@ interface SidebarProps {
   onOpenSubmitModal: () => void;
   onOpenProfileModal: () => void;
   onOpenDirectoryModal: () => void;
+  teachersCount?: number;
   onOpenAdminTrackerModal: (initialView?: 'overview' | 'table' | 'cards' | 'matrix' | 'ranking' | 'breakdown') => void;
   onOpenDeadlineManager: () => void;
   onOpenGoogleDriveConfig?: () => void;
@@ -92,6 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSubmitModal,
   onOpenProfileModal,
   onOpenDirectoryModal,
+  teachersCount,
   onOpenAdminTrackerModal,
   onOpenDeadlineManager,
   onOpenGoogleDriveConfig,
@@ -558,7 +560,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Users className="w-4 h-4 text-slate-400 group-hover:text-amber-400 shrink-0 transition-colors" />
-                  <span className="truncate text-xs">ทำเนียบบุคลากร (27 ท่าน)</span>
+                  <span className="truncate text-xs">
+                    {teachersCount !== undefined ? `ทำเนียบบุคลากร (${teachersCount} ท่าน)` : 'ทำเนียบบุคลากร'}
+                  </span>
                 </div>
                 <ChevronRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all shrink-0" />
               </button>

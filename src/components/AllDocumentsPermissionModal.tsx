@@ -12,6 +12,7 @@ import {
   Lock,
   Sparkles,
 } from 'lucide-react';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface AllDocumentsPermissionModalProps {
   isOpen: boolean;
@@ -36,6 +37,8 @@ export const AllDocumentsPermissionModal: React.FC<AllDocumentsPermissionModalPr
   const [allowedTeacherIds, setAllowedTeacherIds] = useState<string[]>(config.allowed_teacher_ids || []);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  useModalEscape(isOpen, onClose, isSaving);
 
   if (!isOpen) return null;
 
@@ -70,7 +73,12 @@ export const AllDocumentsPermissionModal: React.FC<AllDocumentsPermissionModalPr
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-5 animate-in fade-in duration-200">
-      <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="all-docs-permission-modal-title"
+        className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
         <div className="bg-[#0B1329] text-white p-5 sm:p-6 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -85,7 +93,7 @@ export const AllDocumentsPermissionModal: React.FC<AllDocumentsPermissionModalPr
                 <span className="text-xs text-slate-400">·</span>
                 <span className="text-xs text-slate-300">จ.ภ. กาฬสินธุ์</span>
               </div>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5">
+              <h2 id="all-docs-permission-modal-title" className="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5">
                 สิทธิ์การเข้าถึง "เอกสารทั้งหมดในระบบ"
               </h2>
             </div>

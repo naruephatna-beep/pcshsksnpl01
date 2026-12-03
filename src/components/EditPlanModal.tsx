@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { PdfPermissionNotice } from './PdfPermissionNotice';
 import { syncNotesForSingleFileUrl } from '../utils/fileLinkUtils';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface EditPlanModalProps {
   plan: LessonPlan;
@@ -64,6 +65,8 @@ export const EditPlanModal: React.FC<EditPlanModalProps> = ({
   const [isPermissionConfirmed, setIsPermissionConfirmed] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useModalEscape(isOpen, onClose, isSaving);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -169,7 +172,12 @@ export const EditPlanModal: React.FC<EditPlanModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-plan-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto"
+    >
       <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="bg-[#0B1329] p-5 text-white flex items-center justify-between border-b border-slate-800">
@@ -181,13 +189,15 @@ export const EditPlanModal: React.FC<EditPlanModalProps> = ({
               <span className="text-[11px] uppercase tracking-wider font-semibold text-amber-400">
                 {isAdmin ? 'Admin Control' : 'แก้ไขแผนการสอนของฉัน'}
               </span>
-              <h2 className="text-lg font-bold">
+              <h2 id="edit-plan-modal-title" className="text-lg font-bold">
                 {isAdmin ? 'แก้ไขข้อมูลแผนการสอน (แอดมิน)' : 'แก้ไขข้อมูลแผนการจัดการเรียนรู้'}
               </h2>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="ปิดหน้าต่าง"
             className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/15 p-2 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />

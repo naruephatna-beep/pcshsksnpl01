@@ -24,6 +24,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { useModalEscape } from '../utils/useModalEscape';
 
 export interface AcademicEmailModalProps {
   isOpen: boolean;
@@ -79,6 +80,8 @@ export const AcademicEmailModal: React.FC<AcademicEmailModalProps> = ({
       setActiveTab(defaultHtml ? 'preview' : 'edit');
     }
   }, [isOpen, defaultRecipient, defaultSubject, defaultHtml, defaultPlainText]);
+
+  useModalEscape(isOpen, onClose, isSending);
 
   if (!isOpen) return null;
 
@@ -184,6 +187,9 @@ export const AcademicEmailModal: React.FC<AcademicEmailModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={categoryTitle}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-4 flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-200"
       >
@@ -208,6 +214,7 @@ export const AcademicEmailModal: React.FC<AcademicEmailModalProps> = ({
               onClick={onClose}
               disabled={isSending}
               className="text-white/70 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors cursor-pointer"
+              aria-label="ปิดหน้าต่าง"
             >
               <X className="w-5 h-5" />
             </button>

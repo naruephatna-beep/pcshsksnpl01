@@ -10,6 +10,7 @@ import {
   Table as TableIcon,
   Wand2,
 } from 'lucide-react';
+import { useModalEscape } from '../utils/useModalEscape';
 
 export interface TrackerMatrixRow {
   teacher: Teacher;
@@ -225,11 +226,18 @@ export const TrackerInfographicPromptModal: React.FC<TrackerInfographicPromptMod
     }
   };
 
+  useModalEscape(isOpen, onClose);
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tracker-infographic-modal-title"
+        className="w-full max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
         <div className="bg-[#0B1329] text-white px-5 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -237,7 +245,10 @@ export const TrackerInfographicPromptModal: React.FC<TrackerInfographicPromptMod
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-bold text-white truncate">
+              <h3
+                id="tracker-infographic-modal-title"
+                className="text-sm sm:text-base font-bold text-white truncate"
+              >
                 ขอคำพรอมพ์ AI สร้างอินโฟกราฟิกติดตามการส่งเอกสาร
               </h3>
               <p className="text-xs text-slate-300 truncate">

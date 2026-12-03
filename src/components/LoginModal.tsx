@@ -15,6 +15,7 @@ import { GoogleSchoolSignInModal } from './GoogleSchoolSignInModal';
 
 import { SEASONAL_THEMES, SeasonalThemeMeta } from '../services/seasonalThemeService';
 import { SeasonalThemeIcon } from './SeasonalDecorations';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface LoginModalProps {
   teachers: Teacher[];
@@ -36,6 +37,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [error, setError] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
   const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
+
+  useModalEscape(isOpen, onClose, !onClose || isVerifying || isGoogleModalOpen);
 
   if (!isOpen) return null;
 
@@ -62,7 +65,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-md p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="login-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-md p-4"
+    >
       <div className={`w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${theme.grayscaleRoot ? 'grayscale-[85%]' : ''}`}>
         {/* Banner */}
         <div className={`relative ${theme.sidebarTopClass || 'bg-[#0B1329]'} p-6 text-white border-b border-slate-800 transition-colors duration-300`}>
@@ -91,7 +99,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     </>
                   )}
                 </div>
-                <h1 className="text-lg font-bold text-white tracking-tight">
+                <h1 id="login-modal-title" className="text-lg font-bold text-white tracking-tight">
                   เข้าสู่ระบบส่งเอกสารวิชาการ
                 </h1>
               </div>

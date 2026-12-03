@@ -20,6 +20,7 @@ import {
   Crown,
   GitFork,
 } from 'lucide-react';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface ProfileModalProps {
   teacher: Teacher;
@@ -73,6 +74,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [imageError, setImageError] = useState(false);
+
+  useModalEscape(isOpen, onClose, isSaving);
 
   useEffect(() => {
     if (isOpen && teacher) {
@@ -207,7 +210,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const previewSignatureUrl = formatGoogleDriveImageUrl(formData.signature_url);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="ข้อมูลส่วนตัวและรหัสผ่าน"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto"
+    >
       <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto sm:my-6 flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="relative bg-[#0B1329] p-4 sm:p-5 text-white shrink-0 border-b border-slate-800">

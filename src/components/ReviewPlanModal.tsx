@@ -55,6 +55,7 @@ import {
   ACADEMIC_SENDER_EMAIL,
 } from '../services/emailService';
 import { AcademicEmailModal } from './AcademicEmailModal';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface ReviewPlanModalProps {
   plan: LessonPlan;
@@ -108,6 +109,8 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
   const [isSendingDirectEmail, setIsSendingDirectEmail] = useState(false);
   const [directMailStatus, setDirectMailStatus] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  useModalEscape(isOpen, onClose, isSubmitting || isEmailModalOpen || isSendingDirectEmail);
 
   const parsedFormFields = React.useMemo(() => {
     if (!plan.notes) return null;
@@ -582,7 +585,12 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
   const currentStatusObj = allStatuses.find((s) => s.id === status);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-2 sm:p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="review-plan-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-2 sm:p-4"
+    >
       <div className={`w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col transition-all duration-300 animate-in fade-in zoom-in-95 ${
         isSplitView && attachedFiles.length > 0 ? 'max-w-6xl w-full h-[92vh]' : 'max-w-2xl max-h-[92vh] sm:max-h-[88vh]'
       }`}>
@@ -621,7 +629,7 @@ export const ReviewPlanModal: React.FC<ReviewPlanModalProps> = ({
               <span className="text-[11px] sm:text-xs uppercase tracking-wider font-semibold text-purple-200 block truncate">
                 {isResearch ? 'Classroom Action Research Review' : 'Academic Review'}
               </span>
-              <h2 className="text-base sm:text-lg font-bold truncate">
+              <h2 id="review-plan-modal-title" className="text-base sm:text-lg font-bold truncate">
                 {isResearch ? 'ตรวจและประเมินงานวิจัยในชั้นเรียน' : `ตรวจและประเมิน${docMeta.label || 'แผนการจัดการเรียนรู้'}`}
               </h2>
             </div>

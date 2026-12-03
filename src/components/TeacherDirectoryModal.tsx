@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 
 import { AcademicEmailModal } from './AcademicEmailModal';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface TeacherDirectoryModalProps {
   teachers: Teacher[];
@@ -84,6 +85,8 @@ export const TeacherDirectoryModal: React.FC<TeacherDirectoryModalProps> = ({
     });
   }, [visibleTeachers, selectedArea, selectedBranch, query]);
 
+  useModalEscape(isOpen, onClose, Boolean(selectedTeacherForEmail));
+
   if (!isOpen) return null;
 
   return (
@@ -94,6 +97,9 @@ export const TeacherDirectoryModal: React.FC<TeacherDirectoryModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="teacher-directory-modal-title"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto sm:my-6 flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-200"
       >
@@ -107,7 +113,7 @@ export const TeacherDirectoryModal: React.FC<TeacherDirectoryModalProps> = ({
               <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block truncate">
                 Staff Database · PCSHS Kalasin
               </span>
-              <h2 className="text-base sm:text-lg font-bold truncate tabular-nums">
+              <h2 id="teacher-directory-modal-title" className="text-base sm:text-lg font-bold truncate tabular-nums">
                 ทำเนียบบุคลากร ({teachers.length} ท่าน)
               </h2>
             </div>

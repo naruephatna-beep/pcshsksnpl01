@@ -62,6 +62,7 @@ import { IndividualTrackerPrintModal } from './IndividualTrackerPrintModal';
 import { TeacherDocumentBreakdown } from './TeacherDocumentBreakdown';
 import { TrackerInfographicPromptModal } from './TrackerInfographicPromptModal';
 import { TrackerSingleScreenOverview } from './TrackerSingleScreenOverview';
+import { useModalEscape } from '../utils/useModalEscape';
 
 interface AdminTrackerModalProps {
   teachers: Teacher[];
@@ -646,6 +647,21 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
 
 
 
+  const hasChildOrBusyState = Boolean(
+    reminderModalData ||
+      showBulkReminderModal ||
+      selectedTeacherForPlans ||
+      selectedSubmittedPlan ||
+      isPrintSummaryModalOpen ||
+      isInfographicPromptOpen ||
+      isMoreMenuOpen ||
+      isSendingBackground ||
+      isSendingEmail ||
+      bulkSendingProgress?.inProgress
+  );
+
+  useModalEscape(isOpen, onClose, hasChildOrBusyState);
+
   if (!isOpen) return null;
 
   return (
@@ -655,6 +671,9 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
       }`}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="admin-tracker-modal-title"
         className={`w-full bg-white shadow-2xl border border-slate-100 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200 ${
           isOverviewFullscreen && viewMode === 'overview'
             ? 'h-screen max-h-screen max-w-none rounded-none my-0'
@@ -670,7 +689,10 @@ export const AdminTrackerModal: React.FC<AdminTrackerModalProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap">
+                <h2
+                  id="admin-tracker-modal-title"
+                  className="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap"
+                >
                   ติดตามการส่งงานรายบุคคล
                 </h2>
                 <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-white/10 text-slate-200 border border-white/10">
