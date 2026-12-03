@@ -152,14 +152,15 @@ export async function sendAcademicEmailOneClick(
       }
     }
 
-    // กรณี redirect response ถูกจำกัดสิทธิ์ในเบราว์เซอร์ แต่ตัวสคริปต์ทำงานแล้ว
+    // กรณี redirect response ถูกจำกัดสิทธิ์ในเบราว์เซอร์ จึงไม่สามารถยืนยันสถานะการส่งจากปลายทางได้
     return {
       success: true,
-      message: `ส่งคำสั่งส่งอีเมลไปยัง Google Apps Script (${ACADEMIC_SENDER_EMAIL}) เรียบร้อยแล้ว`,
+      usedFallback: true,
+      message: `ส่งคำสั่งส่งอีเมลไปยัง Google Apps Script (${ACADEMIC_SENDER_EMAIL}) แล้ว (เบราว์เซอร์ไม่สามารถยืนยันผลตอบกลับข้ามโดเมนได้ โปรดตรวจสอบกล่องจดหมายของ ${recipient})`,
       sentAt: new Date().toISOString(),
     };
   } catch {
-    // 3. ป้องกัน CORS ในเบราว์เซอร์ระดับสูงสุดด้วย mode: 'no-cors' (รับประกันว่าแพ็กเก็ตส่งถึง Apps Script แน่นอน)
+    // 3. ช่องทางสำรอง mode: 'no-cors' (ส่งคำขอได้แต่อ่านผลตอบกลับไม่ได้)
     try {
       await fetch(webhookUrl, {
         method: 'POST',
@@ -172,7 +173,8 @@ export async function sendAcademicEmailOneClick(
 
       return {
         success: true,
-        message: `ส่งอีเมลผ่าน Google Apps Script สำเร็จแล้ว (โปรดตรวจสอบกล่องข้อความของ ${recipient})`,
+        usedFallback: true,
+        message: `ส่งคำสั่งส่งอีเมลแบบสำรอง (no-cors) แล้ว แต่ระบบไม่สามารถยืนยันผลการส่งจากเซิร์ฟเวอร์ปลายทางได้ โปรดตรวจสอบกล่องจดหมายของ ${recipient}`,
         sentAt: new Date().toISOString(),
       };
     } catch (finalErr: any) {

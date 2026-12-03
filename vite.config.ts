@@ -202,49 +202,6 @@ function emailApiPlugin(): Plugin {
           return;
         }
 
-        // 3. Google School Sign-In verification endpoint
-        if (req.url === '/api/auth/google-verify' && req.method === 'POST') {
-          let body = '';
-          req.on('data', (chunk) => {
-            body += chunk;
-          });
-          req.on('end', async () => {
-            try {
-              const { email } = JSON.parse(body || '{}');
-              if (!email || !String(email).includes('@')) {
-                res.statusCode = 400;
-                res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify({ success: false, error: 'อีเมลไม่ถูกต้อง' }));
-                return;
-              }
-
-              const q = String(email).trim().toLowerCase();
-              const allTeachers = await fetchCloudTeachersForServer();
-              const found = allTeachers.find(
-                (t) =>
-                  String(t.Email || '').trim().toLowerCase() === q ||
-                  String(t.Teacher_ID || '').trim().toLowerCase() === q.split('@')[0]
-              );
-
-              if (!found) {
-                res.statusCode = 404;
-                res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify({ success: false, error: 'ไม่พบบัญชีครูที่ผูกกับอีเมลนี้ในฐานข้อมูลโรงเรียน' }));
-                return;
-              }
-
-              res.statusCode = 200;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ success: true, teacher: sanitizeServerTeacher(found) }));
-            } catch (err: any) {
-              res.statusCode = 500;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ success: false, error: err?.message }));
-            }
-          });
-          return;
-        }
-
         if (req.url === '/api/send-academic-email' && req.method === 'POST') {
           let body = '';
           req.on('data', (chunk) => {
@@ -265,7 +222,7 @@ function emailApiPlugin(): Plugin {
               const targetWebhook =
                 (webhookUrl && typeof webhookUrl === 'string' && webhookUrl.startsWith('https://script.google.com/'))
                   ? webhookUrl.trim()
-                  : 'https://script.google.com/macros/s/AKfycbz90JWFomtPUKUjPth7GNixvljFDqEvE29vSpwc4PcBA9TfR8ipStdhr_yD298V7Zuw4w/exec';
+                  : 'https://script.google.com/macros/s/AKfycbzleO5yGzWkTGSZ5GvnFAXdaN7YOKXy6dgn0W8d4HH0nJx12i2X0KAvtb7ueKcWaoYfkw/exec';
 
               const scriptPayload = {
                 action: 'send_email',
@@ -327,13 +284,25 @@ function emailApiPlugin(): Plugin {
                 return;
               }
 
-              // Password precedence: 1. User provided app password, 2. Env SMTP_APP_PASSWORD, 3. Env SMTP_PASS, 4. School default
+              // Password precedence: 1. User provided app password, 2. Env SMTP_APP_PASSWORD, 3. Env SMTP_PASS
               const rawPassword =
                 appPassword ||
                 process.env.SMTP_APP_PASSWORD ||
                 process.env.SMTP_PASS ||
-                'Pcs@12345';
+                '';
               const password = String(rawPassword).trim().replace(/\s+/g, '');
+              if (!password) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(
+                  JSON.stringify({
+                    success: false,
+                    requiresAppPassword: true,
+                    error: 'ยังไม่ได้ตั้งค่ารหัสผ่าน SMTP บนเซิร์ฟเวอร์ (SMTP_APP_PASSWORD)',
+                  })
+                );
+                return;
+              }
               const user = (process.env.SMTP_USER || 'academics@pcshsksn.ac.th').trim();
 
 

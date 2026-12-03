@@ -1,5 +1,13 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Teacher, LessonPlan, PlanType, PlanTypeDeadlineConfig, ActiveTermConfig, DEFAULT_ACTIVE_TERM_CONFIG } from '../types';
+import {
+  Teacher,
+  LessonPlan,
+  PlanType,
+  PlanTypeDeadlineConfig,
+  ActiveTermConfig,
+  DEFAULT_ACTIVE_TERM_CONFIG,
+  isPlanOwnedByTeacher,
+} from '../types';
 import {
   checkSubmissionTimeliness,
   getSavedDeadlineConfigs,
@@ -38,6 +46,7 @@ interface SubmitPlanModalProps {
   initialPlanType?: string;
   onSwitchToDynamic?: (config: PlanTypeDeadlineConfig) => void;
   activeTerm?: ActiveTermConfig;
+  existingPlans?: LessonPlan[];
 }
 
 const DEFAULT_PLAN_TYPES: PlanType[] = [
@@ -80,8 +89,10 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
   initialPlanType,
   onSwitchToDynamic,
   activeTerm = DEFAULT_ACTIVE_TERM_CONFIG,
+  existingPlans = [],
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
+  const submitLockRef = useRef(false);
 
   const currentDeadlines =
     deadlineConfigs && deadlineConfigs.length > 0
@@ -131,8 +142,62 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
     createNewItem(defaultInitialType),
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [duplicateConfirmed, setDuplicateConfirmed] = useState(false);
   const [uploadingItemId, setUploadingItemId] = useState<string | null>(null);
   const [error, setError] = useState('');
+
+  const duplicateCheckResult = useMemo(() => {
+    const norm = (val?: string) => String(val || '').trim().toLowerCase();
+    const myPlans = existingPlans.filter(
+      (p) => p.status !== 'deleted' && isPlanOwnedByTeacher(p, currentTeacher)
+    );
+
+    const byItemId: Record<
+      string,
+      { existingMatches: LessonPlan[]; batchIndices: number[] }
+    > = {};
+    let hasDuplicates = false;
+
+    items.forEach((item, index) => {
+      const code = norm(item.subjectCode);
+      const planType = norm(item.planType);
+      const sem = norm(item.semester);
+      const year = norm(item.academicYear);
+
+      const existingMatches = code
+        ? myPlans.filter(
+            (p) =>
+              norm(p.subject_code) === code &&
+              norm(p.plan_type) === planType &&
+              norm(p.semester) === sem &&
+              norm(p.academic_year) === year
+          )
+        : [];
+
+      const batchIndices: number[] = [];
+      if (code) {
+        items.forEach((other, otherIdx) => {
+          if (
+            otherIdx !== index &&
+            norm(other.subjectCode) === code &&
+            norm(other.planType) === planType &&
+            norm(other.semester) === sem &&
+            norm(other.academicYear) === year
+          ) {
+            batchIndices.push(otherIdx + 1);
+          }
+        });
+      }
+
+      if (existingMatches.length > 0 || batchIndices.length > 0) {
+        hasDuplicates = true;
+      }
+
+      byItemId[item.id] = { existingMatches, batchIndices };
+    });
+
+    return { byItemId, hasDuplicates };
+  }, [items, existingPlans, currentTeacher]);
 
   const handleFileUploadToDrive = async (itemId: string, file: File, item: SubmissionItem) => {
     if (!file) return;
@@ -187,6 +252,8 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
     if (isOpen) {
       setItems([createNewItem(defaultInitialType)]);
       setError('');
+      setDuplicateConfirmed(false);
+      submitLockRef.current = false;
     }
   }, [isOpen, initialPlanType, activeTerm.academic_year, activeTerm.semester]);
 
@@ -196,6 +263,7 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
 
   // Add new blank item for another subject
   const handleAddItem = () => {
+    setDuplicateConfirmed(false);
     const lastItem = items[items.length - 1];
     setItems((prev) => [
       ...prev,
@@ -218,6 +286,7 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
 
   // Duplicate an existing item
   const handleDuplicateItem = (itemToCopy: SubmissionItem) => {
+    setDuplicateConfirmed(false);
     const duplicated = createNewItem(itemToCopy.planType, {
       ...itemToCopy,
       subjectCode: itemToCopy.subjectCode,
@@ -239,6 +308,14 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
     field: keyof SubmissionItem,
     value: any
   ) => {
+    if (
+      field === 'subjectCode' ||
+      field === 'planType' ||
+      field === 'semester' ||
+      field === 'academicYear'
+    ) {
+      setDuplicateConfirmed(false);
+    }
     setItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
     );
@@ -260,6 +337,7 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
   // Submit all items
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setError('');
 
     // 1. Validation across all items
@@ -332,6 +410,14 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
       }
     }
 
+    if (duplicateCheckResult.hasDuplicates && !duplicateConfirmed) {
+      setError(
+        'พบรายการที่มีรหัสวิชาและประเภทเอกสารซ้ำกับงานที่ส่งแล้วในเทอมนี้ กรุณาตรวจสอบและทำเครื่องหมายยืนยันด้านล่างก่อนส่ง หรือแก้ไขรหัสวิชาให้ถูกต้อง'
+      );
+      return;
+    }
+
+    submitLockRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -395,7 +481,6 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
         setError(
           `บันทึกในเครื่องแล้ว แต่ Cloudflare D1 ปฏิเสธ: ${res.error}${hint}`
         );
-        setIsSubmitting(false);
         return;
       }
 
@@ -413,6 +498,7 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
     } catch (err: any) {
       setError(err?.message || 'เกิดข้อผิดพลาดในการส่งแผนการสอน');
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -572,6 +658,38 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {/* Per-item Duplicate Warning */}
+                  {(() => {
+                    const dupInfo = duplicateCheckResult.byItemId[item.id];
+                    if (
+                      !dupInfo ||
+                      (dupInfo.existingMatches.length === 0 && dupInfo.batchIndices.length === 0)
+                    ) {
+                      return null;
+                    }
+                    return (
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-1">
+                        <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <span>พบข้อมูลส่งซ้ำในภาคเรียน {item.semester}/{item.academicYear}</span>
+                        </div>
+                        {dupInfo.existingMatches.length > 0 && (
+                          <p className="text-[11px] leading-relaxed">
+                            คุณเคยส่ง <strong>{item.subjectCode}</strong> ({item.planType}) แล้วจำนวน{' '}
+                            <strong>{dupInfo.existingMatches.length} รายการ</strong> (ล่าสุด:{' '}
+                            &ldquo;{dupInfo.existingMatches[0].plan_title}&rdquo;)
+                          </p>
+                        )}
+                        {dupInfo.batchIndices.length > 0 && (
+                          <p className="text-[11px] leading-relaxed">
+                            รหัสวิชาและประเภทเอกสารนี้ซ้ำกับรายการที่{' '}
+                            <strong>{dupInfo.batchIndices.join(', ')}</strong> ในรอบนี้
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Field 1: Subject Code & Name */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1017,6 +1135,29 @@ export const SubmitPlanModal: React.FC<SubmitPlanModalProps> = ({
               <span>+ เพิ่มวิชา / เอกสารอีกรายการ (สำหรับครูที่มีหลายวิชา เช่น แผนย่อคนละวิชา)</span>
             </button>
           </div>
+
+          {/* Duplicate confirmation checkbox */}
+          {duplicateCheckResult.hasDuplicates && (
+            <div className="p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 space-y-2">
+              <div className="flex items-start gap-2 text-xs font-bold text-amber-900">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  มีรายการที่รหัสวิชาและประเภทเอกสารตรงกับงานที่ส่งไปแล้วในเทอมนี้ หากส่งแก้ไขงานเดิมให้ใช้ปุ่ม &ldquo;ส่งแก้ไขงาน&rdquo; แทน
+                </span>
+              </div>
+              <label className="flex items-start gap-2.5 text-xs text-amber-950 cursor-pointer select-none pl-1">
+                <input
+                  type="checkbox"
+                  checked={duplicateConfirmed}
+                  onChange={(e) => setDuplicateConfirmed(e.target.checked)}
+                  className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                />
+                <span className="font-semibold">
+                  ยืนยันว่าต้องการส่งซ้ำ (เช่น ส่งแยกหน่วยการเรียนรู้ หรือส่งเอกสารเพิ่มเติมในรายวิชาเดิม)
+                </span>
+              </label>
+            </div>
+          )}
 
           {/* Action buttons */}
           <div className="pt-3 pb-safe border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">

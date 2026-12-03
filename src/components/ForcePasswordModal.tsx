@@ -22,17 +22,19 @@ export const ForcePasswordModal: React.FC<ForcePasswordModalProps> = ({
     e.preventDefault();
     setError('');
 
-    if (!newPassword || newPassword.trim().length < 6) {
+    const trimmedNew = newPassword.trim();
+    if (!trimmedNew || trimmedNew.length < 6) {
       setError('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร');
       return;
     }
 
-    if (newPassword.trim() === '12345') {
-      setError('ไม่สามารถใช้รหัสผ่านเริ่มต้น "12345" ได้ กรุณาตั้งรหัสผ่านใหม่ที่ปลอดภัย');
+    const weakPasswords = new Set(['12345', '123456', '1234567', '12345678', 'password', 'admin123', 'qwerty']);
+    if (weakPasswords.has(trimmedNew.toLowerCase())) {
+      setError('รหัสผ่านนี้คาดเดาได้ง่ายเกินไป กรุณาตั้งรหัสผ่านใหม่ที่ปลอดภัยกว่านี้');
       return;
     }
 
-    if (newPassword !== confirmPassword) {
+    if (trimmedNew !== confirmPassword.trim()) {
       setError('รหัสผ่านใหม่และการยืนยันรหัสผ่านไม่ตรงกัน');
       return;
     }

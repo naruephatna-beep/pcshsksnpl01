@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Teacher,
   PlanTypeDeadlineConfig,
@@ -10,6 +10,7 @@ import {
   ReviewWorkflowConfig,
   DepartmentConfig,
   BranchConfig,
+  isPlanOwnedByTeacher,
 } from '../types';
 import { checkSubmissionTimeliness } from '../utils/deadlineUtils';
 import {
@@ -75,6 +76,7 @@ interface DynamicSubmitModalProps {
   teachers?: Teacher[];
   departments?: DepartmentConfig[];
   branches?: BranchConfig[];
+  existingPlans?: LessonPlan[];
 }
 
 export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
@@ -90,9 +92,11 @@ export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
   teachers,
   departments,
   branches,
+  existingPlans = [],
 }) => {
   const fields: DynamicFormField[] = config.fields || [];
   const formRef = useRef<HTMLDivElement>(null);
+  const submitLockRef = useRef(false);
 
   // Helper to create a pristine item with teacher profile defaults
   const createNewItem = (
@@ -138,8 +142,33 @@ export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
   const [uploadingFieldId, setUploadingFieldId] = useState<string | null>(null);
   const [uploadProgressText, setUploadProgressText] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [duplicateConfirmed, setDuplicateConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+
+  const duplicateCheck = useMemo(() => {
+    if (existingSubmission) {
+      return { matchingPlans: [] as LessonPlan[], hasWarning: false };
+    }
+    const norm = (s?: string) => String(s || '').trim().toLowerCase();
+    const targetType = norm(config.name);
+    const targetSem = norm(config.semester || activeTerm.semester || '2');
+    const targetYear = norm(config.academic_year || activeTerm.academic_year || '2569');
+
+    const matchingPlans = existingPlans.filter(
+      (p) =>
+        p.status !== 'deleted' &&
+        isPlanOwnedByTeacher(p, currentTeacher) &&
+        norm(p.plan_type) === targetType &&
+        norm(p.semester) === targetSem &&
+        norm(p.academic_year) === targetYear
+    );
+
+    return {
+      matchingPlans,
+      hasWarning: matchingPlans.length > 0,
+    };
+  }, [existingSubmission, existingPlans, currentTeacher, config, activeTerm]);
 
   const wasOpenRef = useRef(false);
   const initializedKeyRef = useRef<string>('');
@@ -167,6 +196,8 @@ export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
     setError('');
     setSuccessNotice(null);
     setActiveLinkInputs({});
+    setDuplicateConfirmed(false);
+    submitLockRef.current = false;
 
     if (!currentTeacher.Name || !currentTeacher.Teacher_ID) {
       setError('ข้อมูลบัญชีครูยังไม่สมบูรณ์ กรุณาแก้ไขโปรไฟล์ก่อนส่งงาน');
@@ -458,6 +489,7 @@ export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
   // Form Submit Handler (Submits all items)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setError('');
 
     // 1. Validation across all items
@@ -503,6 +535,14 @@ export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
       }
     }
 
+    if (duplicateCheck.hasWarning && !duplicateConfirmed) {
+      setError(
+        `พบว่าคุณได้ส่งภาระงาน "${config.name}" ในเทอมนี้แล้ว (${duplicateCheck.matchingPlans.length} รายการ) กรุณาติ๊กยืนยันการส่งซ้ำ/ส่งเพิ่มเติมด้านล่างก่อนกดส่ง`
+      );
+      return;
+    }
+
+    submitLockRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -623,6 +663,7 @@ export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
     } catch (err: any) {
       setError(err?.message || 'เกิดข้อผิดพลาดในการบันทึกการส่งงาน');
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -1287,6 +1328,34 @@ export const DynamicSubmitModal: React.FC<DynamicSubmitModalProps> = ({
               <span>เพิ่มวิชา / รายการที่ต้องส่งอีก</span>
             </button>
           </div>
+
+          {/* Duplicate warning & explicit confirmation */}
+          {duplicateCheck.hasWarning && (
+            <div className="p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 space-y-2">
+              <div className="flex items-start gap-2 text-xs">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <span className="font-bold text-amber-900 block">
+                    พบงานที่เคยส่งแล้วในภาระงาน &ldquo;{config.name}&rdquo; (เทอม {config.semester || activeTerm.semester}/{config.academic_year || activeTerm.academic_year}) จำนวน {duplicateCheck.matchingPlans.length} รายการ
+                  </span>
+                  <span className="text-[11px] text-amber-800 block">
+                    ล่าสุด: {duplicateCheck.matchingPlans[0].subject_code} — {duplicateCheck.matchingPlans[0].plan_title}
+                  </span>
+                </div>
+              </div>
+              <label className="flex items-start gap-2.5 text-xs text-amber-950 cursor-pointer select-none pl-1">
+                <input
+                  type="checkbox"
+                  checked={duplicateConfirmed}
+                  onChange={(e) => setDuplicateConfirmed(e.target.checked)}
+                  className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                />
+                <span className="font-semibold">
+                  ยืนยันว่าต้องการส่งรายการเพิ่มเติม / ส่งซ้ำในภาระงานนี้
+                </span>
+              </label>
+            </div>
+          )}
 
           {/* Action buttons */}
           <div className="pt-3 pb-safe border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">

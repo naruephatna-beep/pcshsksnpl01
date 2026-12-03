@@ -26,6 +26,7 @@ export const SubmissionReceiptModal: React.FC<SubmissionReceiptModalProps> = ({
 }) => {
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  const [emailUnverified, setEmailUnverified] = useState(false);
   const [emailMsg, setEmailMsg] = useState('');
 
   if (!isOpen) return null;
@@ -40,6 +41,7 @@ export const SubmissionReceiptModal: React.FC<SubmissionReceiptModalProps> = ({
 
     setIsSendingEmail(true);
     setEmailMsg('');
+    setEmailUnverified(false);
     try {
       const receiptMail = generateReceiptEmailHtml({ plan, teacher });
       const res = await sendAcademicEmailOneClick({
@@ -52,7 +54,13 @@ export const SubmissionReceiptModal: React.FC<SubmissionReceiptModalProps> = ({
 
       if (res.success) {
         setEmailSent(true);
-        setEmailMsg(`ส่งหลักฐานเข้าอีเมล ${toEmail} ผ่าน Google Apps Script สำเร็จแล้ว!`);
+        setEmailUnverified(Boolean(res.usedFallback));
+        setEmailMsg(
+          res.usedFallback
+            ? res.message ||
+                `ส่งคำสั่งเข้าอีเมล ${toEmail} แบบสำรองแล้ว (ไม่สามารถยืนยันผลการส่งจากเซิร์ฟเวอร์ได้ โปรดตรวจสอบกล่องจดหมาย)`
+            : res.message || `ส่งหลักฐานเข้าอีเมล ${toEmail} ผ่าน Google Apps Script สำเร็จแล้ว!`
+        );
       } else if (res.isLegacyScript) {
         setEmailMsg('Google Apps Script ของโรงเรียนยังไม่ได้อัปเดตคำสั่งส่งอีเมล');
       } else {
@@ -89,7 +97,11 @@ export const SubmissionReceiptModal: React.FC<SubmissionReceiptModalProps> = ({
   const emailBanner = emailMsg ? (
     <div
       className={`px-6 py-2 text-xs font-bold border-b ${
-        emailSent ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'
+        emailUnverified
+          ? 'bg-amber-50 text-amber-900 border-amber-200'
+          : emailSent
+          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+          : 'bg-rose-50 text-rose-800 border-rose-200'
       }`}
     >
       {emailMsg}

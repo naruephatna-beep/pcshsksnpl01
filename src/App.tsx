@@ -1693,10 +1693,9 @@ export default function App() {
     });
   };
 
-  // Must force password change if current logged-in teacher has default password
+  // Must force password change if current logged-in user (including admin) has default password
   const mustForceChangePassword = Boolean(
     currentTeacher &&
-      !isTeacherAdmin(currentTeacher) &&
       (currentTeacher.Pass === '12345' || currentTeacher.has_changed_password === false)
   );
   const isAdmin = isTeacherAdmin(currentTeacher);
@@ -4507,6 +4506,7 @@ export default function App() {
           deadlineConfigs={deadlineConfigs}
           initialPlanType={submitModalInitialType}
           activeTerm={activeTerm}
+          existingPlans={activeTermPlans}
           onSwitchToDynamic={(cfg) => {
             setIsSubmitModalOpen(false);
             setSubmitModalInitialType(undefined);
@@ -4743,6 +4743,7 @@ export default function App() {
           teachers={teachers}
           departments={departments}
           branches={branches}
+          existingPlans={activeTermPlans}
           onClose={() => {
             setIsDynamicSubmitModalOpen(false);
             setSelectedDynamicConfig(null);
